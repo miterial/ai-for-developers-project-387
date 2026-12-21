@@ -1,12 +1,11 @@
 # Календарь звонков (продолжение)
 
-
 [![hexlet-check](https://github.com/miterial/ai-for-developers-project-387/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/miterial/ai-for-developers-project-387/actions)
 
 Интегрируйте работу агентов в GitHub проект
 
-Учебный проект Хекслета: https://ru.hexlet.io/programs/ai-for-developers
-Как это должно работать: https://files.hexlet.app/a/2ipc5m
+Учебный проект Хекслета: <https://ru.hexlet.io/programs/ai-for-developers>
+Как это должно работать: <https://files.hexlet.app/a/2ipc5m>
 
 ## Стек
 
