@@ -1,0 +1,40 @@
+{
+  "name": "call-booking-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "lint": "oxlint && tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mantine/core": "9.9.1",
+    "@mantine/dates": "9.9.1",
+    "@mantine/form": "9.9.1",
+    "@mantine/hooks": "9.9.1",
+    "@mantine/notifications": "9.9.1",
+    "@mantine/schedule": "9.9.1",
+    "@typespec/ts-http-runtime": "0.2.1",
+    "dayjs": "1.11.23",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "^8.5.4",
+    "uri-template": "2.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "jsdom": "31.2.0",
+    "oxlint": "1.97.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,468 @@
+openapi: 3.0.0
+info:
+  title: MeetMe API
+  description: REST API of the MeetMe call-booking service.
+  version: 0.0.0
+tags:
+  - name: Meeting types
+  - name: Bookings
+paths:
+  /api/bookings:
+    post:
+      operationId: createBooking
+      description: Create a Booking for a free Slot.
+      parameters: []
+      responses:
+        '201':
+          description: A Booking created successfully.
+          headers:
+            Location:
+              required: true
+              description: Canonical path of the created Booking.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ValidationProblem'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/SlotUnavailableProblem'
+        '415':
+          description: Client error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnsupportedMediaTypeProblem'
+      tags:
+        - Bookings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingDraft'
+    get:
+      operationId: listBookings
+      description: List Bookings whose start is after the current instant, ordered by startsAt then id ascending.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Booking'
+      tags:
+        - Bookings
+  /api/meeting-types:
+    get:
+      operationId: listMeetingTypes
+      description: List all Meeting types ordered by id ascending.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MeetingType'
+      tags:
+        - Meeting types
+    post:
+      operationId: createMeetingType
+      description: Create a Meeting type.
+      parameters: []
+      responses:
+        '201':
+          description: A Meeting type created successfully.
+          headers:
+            Location:
+              required: true
+              description: Dereferenceable path of the created Meeting type.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingType'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ValidationProblem'
+        '415':
+          description: Client error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/UnsupportedMediaTypeProblem'
+      tags:
+        - Meeting types
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetingTypeDraft'
+  /api/meeting-types/{id}:
+    get:
+      operationId: getMeetingType
+      description: Get one Meeting type by id.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/EntityId'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingType'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ValidationProblem'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/MeetingTypeNotFoundProblem'
+      tags:
+        - Meeting types
+  /api/meeting-types/{id}/slots:
+    get:
+      operationId: getMeetingTypeSlots
+      description: Get free Slots for a Meeting type over the next 14 Berlin-local calendar days.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/EntityId'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlotCalendar'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ValidationProblem'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/MeetingTypeNotFoundProblem'
+      tags:
+        - Meeting types
+components:
+  schemas:
+    Booking:
+      type: object
+      required:
+        - id
+        - meetingTypeId
+        - meetingTypeName
+        - guestName
+        - startsAt
+        - endsAt
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/EntityId'
+          description: Numeric identity of the Booking.
+        meetingTypeId:
+          allOf:
+            - $ref: '#/components/schemas/EntityId'
+          description: Identity of the booked Meeting type.
+        meetingTypeName:
+          type: string
+          description: Name of the booked Meeting type.
+        guestName:
+          type: string
+          description: Trimmed Guest name.
+        startsAt:
+          allOf:
+            - $ref: '#/components/schemas/UtcInstant'
+          description: Start instant of the Booking in UTC.
+        endsAt:
+          allOf:
+            - $ref: '#/components/schemas/UtcInstant'
+          description: End instant of the Booking derived from the Meeting type duration, in UTC.
+      description: A confirmed Booking of a Slot for a Meeting.
+    BookingDraft:
+      type: object
+      required:
+        - meetingTypeId
+        - guestName
+        - startsAt
+      properties:
+        meetingTypeId:
+          allOf:
+            - $ref: '#/components/schemas/EntityId'
+          minimum: 1
+          description: Positive numeric identity of an existing Meeting type.
+        guestName:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Guest name, trimmed, 1 to 200 characters.
+        startsAt:
+          allOf:
+            - $ref: '#/components/schemas/UtcInstant'
+          description: Start instant of the selected Slot with an explicit UTC offset; normalized to UTC.
+      description: Input for creating a Booking. Unknown fields are rejected.
+    CalendarDate:
+      type: string
+      format: date
+      description: Calendar date in the Calendar owner's time zone, for example 2026-12-21.
+    EntityId:
+      type: integer
+      format: int64
+      description: Numeric identity of a Meeting type or Booking.
+    MeetingType:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - durationMinutes
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/EntityId'
+          description: Numeric identity of the Meeting type.
+        name:
+          type: string
+          description: Display name of the Meeting type, 1 to 200 characters.
+        description:
+          type: string
+          nullable: true
+          description: Optional description of the Meeting type, at most 2000 characters.
+        durationMinutes:
+          type: integer
+          format: int32
+          description: Duration of a Slot for this Meeting type, in minutes from 1 to 540.
+      description: A bookable Meeting type published by the Calendar owner.
+    MeetingTypeDraft:
+      type: object
+      required:
+        - name
+        - durationMinutes
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Name of the Meeting type, trimmed, 1 to 200 characters.
+        description:
+          type: string
+          nullable: true
+          maxLength: 2000
+          description: Optional description, trimmed, blank becomes null, at most 2000 characters.
+        durationMinutes:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 540
+          description: Duration in whole minutes from 1 to 540.
+      description: Input for creating a Meeting type. Unknown fields are rejected.
+    MeetingTypeNotFoundProblem:
+      type: object
+      required:
+        - code
+        - title
+        - detail
+      properties:
+        code:
+          type: string
+          enum:
+            - meeting_type_not_found
+          description: Always meeting_type_not_found.
+        title:
+          type: string
+          enum:
+            - Meeting type not found
+          description: Always Meeting type not found.
+        detail:
+          type: string
+          enum:
+            - Meeting type not found
+          description: Always Meeting type not found.
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+      description: The requested Meeting type does not exist.
+    ProblemDetails:
+      type: object
+      required:
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          description: URI reference identifying the problem type.
+        title:
+          type: string
+          description: Short human-readable summary of the problem.
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code.
+        detail:
+          type: string
+          description: Human-readable explanation of the problem.
+        instance:
+          type: string
+          description: URI reference identifying the specific occurrence.
+        code:
+          type: string
+          description: Stable machine-readable problem code.
+      description: RFC 9457 Problem Details for an API error.
+    Slot:
+      type: object
+      required:
+        - startsAt
+        - endsAt
+      properties:
+        startsAt:
+          allOf:
+            - $ref: '#/components/schemas/UtcInstant'
+          description: Start instant of the Slot in UTC.
+        endsAt:
+          allOf:
+            - $ref: '#/components/schemas/UtcInstant'
+          description: End instant of the Slot in UTC.
+      description: A concrete free time interval that a Guest can book.
+    SlotCalendar:
+      type: object
+      required:
+        - timeZone
+        - days
+      properties:
+        timeZone:
+          type: string
+          description: Time zone of the Calendar owner, Europe/Berlin.
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlotDay'
+          description: Exactly 14 chronological days from tomorrow through day 14 inclusive.
+      description: Free Slots for a Meeting type over the next 14 Berlin-local calendar days.
+    SlotDay:
+      type: object
+      required:
+        - date
+        - slots
+      properties:
+        date:
+          allOf:
+            - $ref: '#/components/schemas/CalendarDate'
+          description: Calendar date in the Calendar owner's time zone.
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/Slot'
+          description: Free Slots on this date in chronological order; empty when none are available.
+      description: One Berlin-local calendar date in the 14-day booking window.
+    SlotUnavailableProblem:
+      type: object
+      required:
+        - code
+        - title
+        - detail
+      properties:
+        code:
+          type: string
+          enum:
+            - slot_unavailable
+          description: Always slot_unavailable.
+        title:
+          type: string
+          enum:
+            - Slot unavailable
+          description: Always Slot unavailable.
+        detail:
+          type: string
+          enum:
+            - This slot has just been booked. Please choose another free slot.
+          description: Guest-facing conflict message.
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+      description: The selected Slot is no longer free.
+    UnsupportedMediaTypeProblem:
+      type: object
+      required:
+        - code
+        - title
+        - detail
+      properties:
+        code:
+          type: string
+          enum:
+            - unsupported_media_type
+          description: Always unsupported_media_type.
+        title:
+          type: string
+          enum:
+            - Unsupported media type
+          description: Always Unsupported media type.
+        detail:
+          type: string
+          enum:
+            - Content-Type must be application/json
+          description: Always Content-Type must be application/json.
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+      description: The write request does not use a supported Content-Type.
+    UtcInstant:
+      type: string
+      format: date-time
+      description: UTC ISO-8601 instant, for example 2026-12-21T08:00:00Z.
+    ValidationProblem:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          enum:
+            - validation_failed
+          description: Always validation_failed.
+        errors:
+          type: object
+          additionalProperties:
+            type: string
+          description: Human-readable validation messages keyed by JSON field name; omitted for non-field errors.
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+      description: Validation failed for a request. Field errors are keyed by JSON field name.
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+    variables: {}

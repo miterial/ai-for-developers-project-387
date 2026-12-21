@@ -1,0 +1,26 @@
+/.idea
+
+# Local tool and hook overrides
+mise.local.toml
+mise.local.lock
+hk.local.pkl
+.config/hk.local.pkl
+
+# Local database data
+/data/
+
+# Backend build output
+backend/target/
+
+# Frontend build output and dependencies
+frontend/node_modules/
+frontend/dist/
+
+# Contract tooling dependencies
+contract/node_modules/
+
+# Installed agent skills and their lock file (local tooling, not part of the app)
+.agents/
+.claude/
+.qwen/
+skills-lock.json

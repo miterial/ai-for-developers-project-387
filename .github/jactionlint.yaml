@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/jdx/arbitre/main/schema/arbitre-config.json
+#
+# hexlet-check.yml is auto-generated and must not be edited. Its banner marks it
+# as generated, so the policy and style rules are skipped there while the
+# security rules still run.
+profile: default
+generated-files: skip-policy

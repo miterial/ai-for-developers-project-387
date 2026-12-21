@@ -1,0 +1,13 @@
+#:schema https://raw.githubusercontent.com/rvben/rumdl/main/rumdl.schema.json
+
+[global]
+line-length = 120
+respect-gitignore = true
+
+# The Russian README has a badge line and the Hexlet <details> block, which
+# cannot be wrapped or rewritten without changing the assignment text.
+# release-please generates CHANGELOG.md with extra blank lines around headings
+# and the file must not be edited by hand.
+[per-file-ignores]
+"README.md" = ["MD013", "MD033"]
+"CHANGELOG.md" = ["MD012"]

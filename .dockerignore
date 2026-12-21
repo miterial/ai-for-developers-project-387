@@ -1,0 +1,12 @@
+.git
+.github
+.idea
+.agents
+.claude
+.qwen
+.rumdl_cache
+data
+backend/target
+frontend/node_modules
+frontend/dist
+contract/node_modules

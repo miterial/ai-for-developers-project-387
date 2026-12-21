@@ -1,0 +1,296 @@
+import { expect as baseExpect } from '@playwright/test';
+
+const expect = baseExpect.configure({ timeout: 15000 });
+
+const TIME_ZONE = 'Europe/Berlin';
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+function toAdminDate(fullDate) {
+  const match = /^[A-Za-z]+, (\d{1,2}) ([A-Za-z]+) (\d{4})$/.exec(fullDate);
+  if (match === null) {
+    throw new Error(`Unexpected full date label: ${fullDate}`);
+  }
+  const day = Number(match[1]);
+  const monthIndex = MONTHS.indexOf(match[2]);
+  const year = Number(match[3]);
+  const date = new Date(Date.UTC(year, monthIndex, day));
+  const weekday = new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    timeZone: 'UTC',
+  }).format(date);
+  const month = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(date);
+  return `${weekday} ${day} ${month} ${year}`;
+}
+
+function fullDateFromDayLabel(label) {
+  const match = /^(.*), \d+ slots?$/.exec(label ?? '');
+  if (match === null) {
+    throw new Error(`Unexpected day button label: ${label}`);
+  }
+  return match[1];
+}
+
+async function createMeetingType(page, { name, description, durationMinutes }) {
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Description', { exact: true }).fill(description);
+  await page.getByLabel('Duration in minutes', { exact: true }).fill(String(durationMinutes));
+  await page.getByRole('button', { name: 'Create meeting type' }).click();
+  await expect(page.getByText('Meeting type created')).toBeVisible();
+  await expect(page.getByText(name, { exact: true })).toBeVisible();
+}
+
+async function openBookingDetail(page, meetingTypeName) {
+  await page.goto('/booking');
+  await expect(page.getByRole('heading', { name: 'Book a meeting' })).toBeVisible();
+  await page.getByRole('link', { name: new RegExp(meetingTypeName) }).click();
+  await expect(page.getByRole('heading', { name: meetingTypeName, level: 1 })).toBeVisible();
+  await expect(
+    page.getByText(`Times shown in your time zone: ${TIME_ZONE}`),
+  ).toBeVisible();
+}
+
+async function openDay(page, dayButton) {
+  await expect(dayButton).toBeEnabled();
+  const label = await dayButton.getAttribute('aria-label');
+  const fullDate = fullDateFromDayLabel(label);
+  await dayButton.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  const hasOverflowingSlotButton = await page.getByRole('dialog').evaluate((dialog) =>
+    Array.from(dialog.querySelectorAll('button')).some(
+      (button) => button.scrollWidth > button.clientWidth + 1,
+    ),
+  );
+  expect(hasOverflowingSlotButton).toBe(false);
+  return fullDate;
+}
+
+async function openFirstAvailableDay(page) {
+  const dayButton = page.getByRole('button', { name: /, \d+ slots?$/ }).first();
+  return { fullDate: await openDay(page, dayButton), dayButton };
+}
+
+async function selectSlot(page, fullDate, timeRange) {
+  const dialog = page.getByRole('dialog');
+  await dialog
+    .getByRole('button', { name: `${fullDate}, ${timeRange}, ${TIME_ZONE}` })
+    .click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Your name' })).toBeVisible();
+}
+
+async function confirmBooking(page, guestName) {
+  await page.getByRole('textbox', { name: 'Your name' }).fill(guestName);
+  await page.getByRole('button', { name: 'Confirm booking' }).click();
+}
+
+async function expectConfirmation(page, { meetingTypeName, guestName, timeRange }) {
+  await expect(page.getByRole('heading', { name: "You're booked!", level: 1 })).toBeVisible();
+  await expect(page.getByText(meetingTypeName, { exact: true })).toBeVisible();
+  await expect(page.getByText(guestName, { exact: true })).toBeVisible();
+  await expect(page.getByText(timeRange, { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(`Times shown in your time zone: ${TIME_ZONE}`),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Book another meeting' })).toHaveAttribute(
+    'href',
+    '/booking',
+  );
+  await expect(page.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
+}
+
+export async function runScenario({ browser, baseURL, restartBackend }) {
+  const fullDayName = 'Full day offsite';
+  const shortName = 'Quick sync';
+
+  const context = await browser.newContext({ baseURL, timezoneId: TIME_ZONE });
+  const page = await context.newPage();
+
+  await page.goto('/admin');
+  await expect(page.getByRole('heading', { name: 'Calendar owner' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Create meeting type' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Meeting types' })).toBeVisible();
+  await expect(page.getByText('No meeting types yet')).toBeVisible();
+  await page.getByRole('button', { name: '30 min' }).click();
+  await expect(page.getByLabel('Duration in minutes', { exact: true })).toHaveValue('30');
+
+  await createMeetingType(page, {
+    name: fullDayName,
+    description: 'Blocks the whole day',
+    durationMinutes: 540,
+  });
+  await createMeetingType(page, {
+    name: shortName,
+    description: 'Half hour chat',
+    durationMinutes: 30,
+  });
+  await expect(page.getByText('Full day offsite', { exact: true })).toBeVisible();
+  await expect(page.getByText('Quick sync', { exact: true })).toBeVisible();
+
+  await openBookingDetail(page, fullDayName);
+  const { dayButton: fullDayButton, fullDate: fullDayDate } = await openFirstAvailableDay(page);
+  await selectSlot(page, fullDayDate, '09:00–18:00');
+  const fullDayLabel = await fullDayButton.getAttribute('aria-label');
+
+  const conflictContext = await browser.newContext({ baseURL, timezoneId: TIME_ZONE });
+  const conflictPage = await conflictContext.newPage();
+  await openBookingDetail(conflictPage, fullDayName);
+  const conflictDayButton = conflictPage.getByRole('button', { name: fullDayLabel });
+  await openDay(conflictPage, conflictDayButton);
+  await selectSlot(conflictPage, fullDayDate, '09:00–18:00');
+  await conflictPage.getByRole('textbox', { name: 'Your name' }).fill('Grace Hopper');
+
+  await confirmBooking(page, 'Ada Lovelace');
+  await expectConfirmation(page, {
+    meetingTypeName: fullDayName,
+    guestName: 'Ada Lovelace',
+    timeRange: '09:00–18:00',
+  });
+
+  await page.goto('/admin/meetings');
+  await expect(page.getByRole('heading', { name: 'Calendar owner' })).toBeVisible();
+  await expect(page.getByText('Times shown in Europe/Berlin')).toBeVisible();
+  for (const column of ['Meeting type', 'Guest', 'Date', 'Time']) {
+    await expect(page.getByRole('columnheader', { name: column })).toBeVisible();
+  }
+  const fullDayRow = page.getByRole('row').filter({ hasText: 'Ada Lovelace' });
+  await expect(fullDayRow).toContainText(fullDayName);
+  await expect(fullDayRow).toContainText(toAdminDate(fullDayDate));
+  await expect(fullDayRow).toContainText('09:00–18:00');
+
+  await conflictPage.getByRole('button', { name: 'Confirm booking' }).click();
+  await expect(conflictPage.getByText('Slot unavailable')).toBeVisible();
+  await expect(
+    conflictPage.getByText(
+      'This slot has just been booked. Please choose another free slot.',
+    ),
+  ).toBeVisible();
+  await expect(conflictPage.getByRole('dialog')).not.toBeVisible();
+  await expect(
+    conflictPage.getByRole('textbox', { name: 'Your name' }),
+  ).toHaveCount(0);
+  await expect(
+    conflictPage.getByRole('button', { name: 'Confirm booking' }),
+  ).toHaveCount(0);
+  const emptyFullDayButton = conflictPage.getByRole('button', {
+    name: `${fullDayDate} — no free slots`,
+  });
+  await expect(emptyFullDayButton).toBeDisabled();
+  const remainingFullDayButton = conflictPage.getByRole('button', { name: /, 1 slot$/ }).first();
+  await openDay(conflictPage, remainingFullDayButton);
+  await conflictPage.getByRole('dialog').getByRole('button').click();
+  await expect(conflictPage.getByRole('textbox', { name: 'Your name' })).toHaveValue(
+    'Grace Hopper',
+  );
+  await conflictContext.close();
+
+  await openBookingDetail(page, shortName);
+  const { fullDate: shortDate } = await openFirstAvailableDay(page);
+  await selectSlot(page, shortDate, '09:00–09:30');
+  await confirmBooking(page, 'Barbara Liskov');
+  await expectConfirmation(page, {
+    meetingTypeName: shortName,
+    guestName: 'Barbara Liskov',
+    timeRange: '09:00–09:30',
+  });
+
+  await page.getByRole('link', { name: 'Book another meeting' }).click();
+  await expect(page.getByRole('heading', { name: 'Book a meeting' })).toBeVisible();
+  await page.getByRole('link', { name: new RegExp(shortName) }).click();
+  await expect(page.getByRole('heading', { name: shortName, level: 1 })).toBeVisible();
+  const sameShortDay = page.getByRole('button', { name: `${shortDate}, 17 slots` });
+  await openDay(page, sameShortDay);
+  await selectSlot(page, shortDate, '09:30–10:00');
+  await confirmBooking(page, 'Ken Thompson');
+  await expectConfirmation(page, {
+    meetingTypeName: shortName,
+    guestName: 'Ken Thompson',
+    timeRange: '09:30–10:00',
+  });
+
+  await restartBackend();
+
+  const persistenceContext = await browser.newContext({ baseURL, timezoneId: TIME_ZONE });
+  const persistencePage = await persistenceContext.newPage();
+  await persistencePage.goto('/booking');
+  await expect(
+    persistencePage.getByRole('heading', { name: 'Book a meeting' }),
+  ).toBeVisible();
+  await expect(persistencePage.getByText(fullDayName, { exact: true })).toBeVisible();
+  await expect(persistencePage.getByText(shortName, { exact: true })).toBeVisible();
+
+  await persistencePage.goto('/admin/meetings');
+  await expect(persistencePage.getByText('Times shown in Europe/Berlin')).toBeVisible();
+  const adaRow = persistencePage.getByRole('row').filter({ hasText: 'Ada Lovelace' });
+  await expect(adaRow).toContainText(fullDayName);
+  await expect(adaRow).toContainText(toAdminDate(fullDayDate));
+  await expect(adaRow).toContainText('09:00–18:00');
+  const barbaraRow = persistencePage.getByRole('row').filter({ hasText: 'Barbara Liskov' });
+  await expect(barbaraRow).toContainText(shortName);
+  await expect(barbaraRow).toContainText(toAdminDate(shortDate));
+  await expect(barbaraRow).toContainText('09:00–09:30');
+  const kenRow = persistencePage.getByRole('row').filter({ hasText: 'Ken Thompson' });
+  await expect(kenRow).toContainText(shortName);
+  await expect(kenRow).toContainText(toAdminDate(shortDate));
+  await expect(kenRow).toContainText('09:30–10:00');
+
+  await persistencePage.goto('/booking/999999');
+  await expect(
+    persistencePage.getByRole('heading', { name: 'Meeting type not found', level: 1 }),
+  ).toBeVisible();
+  await expect(
+    persistencePage.getByRole('link', { name: 'Back to meeting types' }),
+  ).toHaveAttribute('href', '/booking');
+  expect(new URL(persistencePage.url()).pathname).toBe('/booking/999999');
+  await persistenceContext.close();
+
+  const mobileContext = await browser.newContext({
+    baseURL,
+    timezoneId: TIME_ZONE,
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const mobilePage = await mobileContext.newPage();
+  await mobilePage.goto('/booking');
+  await expect(mobilePage.getByRole('heading', { name: 'Book a meeting' })).toBeVisible();
+  await mobilePage.getByRole('link', { name: new RegExp(shortName) }).click();
+  await expect(mobilePage.getByRole('heading', { name: shortName, level: 1 })).toBeVisible();
+  const { fullDate: mobileDate } = await openFirstAvailableDay(mobilePage);
+  const dialogBox = await mobilePage.getByRole('dialog').boundingBox();
+  if (dialogBox === null) {
+    throw new Error('Expected the slot popup to be visible');
+  }
+  expect(dialogBox.width).toBeGreaterThanOrEqual(350);
+  expect(dialogBox.x).toBeGreaterThanOrEqual(0);
+  expect(dialogBox.x + dialogBox.width).toBeLessThanOrEqual(390);
+  await selectSlot(mobilePage, mobileDate, '10:00–10:30');
+  const fitsViewport = await mobilePage.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  );
+  expect(fitsViewport).toBe(true);
+  await confirmBooking(mobilePage, 'Mobile Guest');
+  await expectConfirmation(mobilePage, {
+    meetingTypeName: shortName,
+    guestName: 'Mobile Guest',
+    timeRange: '10:00–10:30',
+  });
+  await mobileContext.close();
+
+  await context.close();
+}

@@ -1,0 +1,64 @@
+amends "hk:/Config.pkl"
+import "hk:/Builtins.pkl"
+
+/// `mise.lock` records signer identities as workflow URLs, not links.
+local const lycheeStep = (Builtins.lychee) {
+  exclude = List("mise*.lock")
+}
+
+/// Fast, local checks. `mise run check` and CI run the same set with `hk check --all`.
+local const repoChecks = new Mapping<String, Step> {
+  ["rumdl"] = Builtins.rumdl
+  ["lychee"] = lycheeStep
+  ["jactionlint"] = Builtins.jactionlint
+  ["shellcheck"] = Builtins.shellcheck
+  ["betterleaks"] = Builtins.betterleaks
+}
+
+hooks {
+  ["check"] {
+    steps = repoChecks
+  }
+
+  ["fix"] {
+    steps {
+      ["rumdl"] = Builtins.rumdl
+      ["jactionlint"] = Builtins.jactionlint
+    }
+  }
+
+  ["pre-commit"] {
+    fix = true
+    stash = "git"
+    steps {
+      ["app-lint"] {
+        check = "mise run lint"
+      }
+      ["rumdl"] = Builtins.rumdl
+      ["jactionlint"] = Builtins.jactionlint
+      ["betterleaks"] = (Builtins.betterleaks) {
+        scan = "staged"
+      }
+    }
+  }
+
+  ["pre-push"] {
+    steps {
+      ["app-test"] {
+        check = "mise run test"
+      }
+      ["rumdl"] = Builtins.rumdl
+      ["lychee"] = lycheeStep
+      ["jactionlint"] = Builtins.jactionlint
+      ["betterleaks"] = (Builtins.betterleaks) {
+        scan = "commits"
+      }
+    }
+  }
+
+  ["commit-msg"] {
+    steps {
+      ["conventional-commit"] = Builtins.check_conventional_commit
+    }
+  }
+}

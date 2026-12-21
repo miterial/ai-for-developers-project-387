@@ -1,0 +1,96 @@
+min_version = "2026.12.7"
+
+[settings]
+lockfile = true
+
+[tools]
+java = "temurin-25"
+maven = "3.10.3"
+node = "26.15.0"
+pnpm = "12.29.0"
+hk = "2.16.0"
+jactionlint = "2.7.1"
+shellcheck = "0.12.0"
+rumdl = "0.4.2"
+lychee = "0.24.2"
+betterleaks = "1.10.1"
+
+[tasks.install]
+description = "Install the frontend and contract dependencies"
+run = [
+  "pnpm --dir contract install --frozen-lockfile",
+  "pnpm --dir frontend install --frozen-lockfile",
+]
+sources = [
+  "contract/package.json",
+  "contract/pnpm-lock.yaml",
+  "frontend/package.json",
+  "frontend/pnpm-lock.yaml",
+]
+outputs = [
+  "contract/node_modules/.modules.yaml",
+  "frontend/node_modules/.modules.yaml",
+]
+
+[tasks."browser-install"]
+description = "Install Chromium for the real-app browser scenario"
+depends = ["install"]
+run = "node frontend/e2e/install-browser.mjs"
+
+[tasks.setup]
+description = "Install the project's Git hooks"
+depends = ["install"]
+run = "hk install --mise"
+
+[tasks.backend]
+description = "Run the backend on http://localhost:8080"
+run = "mvn -B -f backend/pom.xml spring-boot:run"
+
+[tasks.frontend]
+description = "Run the frontend on http://localhost:5173"
+depends = ["install"]
+run = "pnpm --dir frontend run dev"
+
+[tasks.generate]
+description = "Compile the TypeSpec contract into OpenAPI and the frontend client SDK"
+depends = ["install"]
+run = "pnpm --dir contract run generate"
+
+[tasks."check-contract"]
+description = "Verify generated contract artifacts are current, valid, and consumed only through the SDK"
+depends = ["install"]
+run = "pnpm --dir contract run check"
+
+[tasks.lint]
+description = "Lint the backend and the frontend"
+depends = ["install"]
+run = [
+  "mvn -B -q -f backend/pom.xml spotless:check",
+  "pnpm --dir frontend run lint",
+]
+
+[tasks.test]
+description = "Run the backend and frontend tests"
+depends = ["install"]
+run = [
+  "mvn -B -q -f backend/pom.xml test",
+  "pnpm --dir frontend run test",
+]
+
+[tasks."test-e2e"]
+description = "Run the browser scenario against the real backend and frontend"
+depends = ["install", "browser-install"]
+run = "node frontend/e2e/run.mjs"
+
+[tasks.check]
+description = "Run every quality gate, the same way CI does"
+depends = ["lint", "test", "check-contract"]
+run = [
+  "mise run test-e2e",
+  "hk check --all",
+  "betterleaks git --redact --verbose --no-banner",
+]
+
+[tasks.fix]
+description = "Apply safe automatic fixes"
+run = "hk fix --all"

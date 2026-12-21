@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: meetme
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: true
