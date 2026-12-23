@@ -99,6 +99,36 @@ mise run fix            # применить безопасные автоисп
 браузерный сценарий на реальном приложении, проверки workflow, Git-хуки и сканирование
 секретов.
 
+### Агент OpenCode в GitHub Actions
+
+Воркфлоу [`.github/workflows/opencode.yml`](.github/workflows/opencode.yml) запускает
+OpenCode по комментариям к GitHub Issues:
+
+- событие: `issue_comment` с `types: [created]`; комментарии к pull request не обрабатываются;
+- доверенные авторы: `OWNER`, `MEMBER`, `COLLABORATOR`; команды ботов игнорируются,
+  поэтому недоверенные пользователи и fork PR не получают секреты;
+- модель: `opencode/deepseek-v4.1-flash`, провайдер `opencode`; ключ хранится в
+  секрете `OPENCODE_API_KEY`;
+- CLI закреплён версией `@opencode/cli@2.6.7` в `.github/opencode/package-lock.json`
+  и запускается через `opencode run --standalone` (вместо отдельного GitHub Action);
+- на свежем раннере проектные скиллы восстанавливаются из `skills-lock.json` в
+  `.agents/skills/`, а настройки GitHub Issues доступны из `docs/agents/`.
+
+Команды вызова в начале комментария к issue:
+
+- `/oc explain this issue` — объяснить issue;
+- `/oc fix this issue` — реализовать исправление в новой ветке и открыть PR;
+- `/opencode explain this issue`, `/opencode fix this issue` — то же самое;
+- `/oc <запрос>` и `/opencode <запрос>` — произвольный запрос агенту.
+
+Результат работы: ответ публикуется комментарием к issue через `GITHUB_TOKEN`;
+для изменений кода агент создаёт ветку и PR через fine-grained токен
+`AGENT_GITHUB_TOKEN` (права Contents и Pull requests). Запуски и логи видны в
+GitHub Actions в workflow `opencode`. У задания заданы `contents: read`,
+`issues: write`, `pull-requests: write`, тайм-аут 15 минут и ограничение
+параллельных запусков по номеру issue. Файловым инструментам запрещён выход за
+репозиторий правилом `external_directory` в `opencode.json`.
+
 ### Контракт API
 
 REST API описан на TypeSpec в `contract/main.tsp`. Команда `mise run generate` обновляет

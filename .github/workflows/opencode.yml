@@ -14,6 +14,7 @@ jobs:
   opencode:
     if: >-
       github.event.issue.pull_request == null &&
+      github.event.comment.user.type != 'Bot' &&
       (github.event.comment.author_association == 'OWNER' ||
        github.event.comment.author_association == 'MEMBER' ||
        github.event.comment.author_association == 'COLLABORATOR') &&
@@ -23,8 +24,10 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      # Required to post the OpenCode response on the issue.
+      # Required to read the issue thread and post the OpenCode response.
       issues: write
+      # Required for issue-related pull request operations.
+      pull-requests: write
     steps:
       - name: Check out the repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -37,13 +40,18 @@ jobs:
         with:
           node-version: '26.15.0'
 
+      - name: Install project skills
+        run: >-
+          npx --yes skills@1.12.2 install
+          --agent opencode --copy --frozen-lockfile --no-telemetry
+
       - name: Install OpenCode CLI 2.6.7
         # Installs @opencode/cli@2.6.7 from the committed lockfile.
         run: npm ci --prefix .github/opencode
 
       - name: Load issue context
         env:
-          GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
           set -euo pipefail
@@ -55,13 +63,25 @@ jobs:
           jq -r '.comment.body' "$GITHUB_EVENT_PATH" \
             > "$RUNNER_TEMP/opencode/comment.md"
 
+      - name: Configure Git for branch and pull request operations
+        env:
+          GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          git config --local credential.https://github.com.helper \
+            "!bash '$PWD/.github/opencode/git-credential-helper.sh'"
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
       - name: Run OpenCode
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           OPENCODE_MODEL: opencode/deepseek-v4.1-flash
+          GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          prompt='You are replying to a GitHub issue comment. Read the attached issue context and the triggering comment, follow the request in the comment, and return only the Markdown body of the issue comment to post.'
+          prompt='You are responding to a GitHub issue comment. Read the attached issue context and triggering comment, then follow the request. For an explanation request, return only the Markdown body for the issue comment. For a fix or implementation request, create a branch, commit the changes, push the branch, and open a pull request with gh; return a concise summary and the pull request link as the issue comment body. Do not post the issue comment yourself; the workflow will post your final answer.'
           ./.github/opencode/node_modules/.bin/opencode run \
             --standalone \
             --model "$OPENCODE_MODEL" \
