@@ -23,6 +23,8 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      # Required to post the OpenCode response on the issue.
+      issues: write
     steps:
       - name: Check out the repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -72,7 +74,7 @@ jobs:
 
       - name: Post OpenCode response
         env:
-          GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
           set -euo pipefail

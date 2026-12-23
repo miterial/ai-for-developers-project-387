@@ -11,6 +11,8 @@ ignores:
     file: .github/workflows/opencode.yml
     reason: >-
       issue_comment is required for /oc commands. The workflow is limited to
-      issues and trusted commenter associations, keeps GITHUB_TOKEN read-only,
-      checks out only the base branch, and never runs pull-request code.
+      issues and trusted commenter associations, grants GITHUB_TOKEN only
+      contents read and issues write to post the reply, checks out only the
+      base branch, never runs pull-request code, and keeps the agent process
+      away from GitHub write tokens.
     expires: "2026-12-31"
