@@ -125,7 +125,7 @@ OpenCode по комментариям к GitHub Issues:
 для изменений кода агент создаёт ветку и PR через fine-grained токен
 `AGENT_GITHUB_TOKEN` (права Contents и Pull requests). Запуски и логи видны в
 GitHub Actions в workflow `opencode`. У задания заданы `contents: read`,
-`issues: write`, `pull-requests: write`, тайм-аут 15 минут и ограничение
+`issues: write`, `pull-requests: write`, тайм-аут 5 минут и ограничение
 параллельных запусков по номеру issue. Файловым инструментам запрещён выход за
 репозиторий правилом `external_directory` в `opencode.json`.
 
