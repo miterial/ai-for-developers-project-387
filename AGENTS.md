@@ -71,6 +71,19 @@ the scope: `feat(#1): add landing page`. The `commit-msg` hook rejects other mes
 - `mise.toml`/`mise.lock` pin tools and define tasks
 - `hk.pkl` defines hooks
 - `.github/workflows/quality.yml` runs `mise run check` in CI on every push
+- `.github/workflows/opencode.yml` responds to `/oc` and `/opencode` issue comments
+
+## GitHub agent commands
+
+In a GitHub issue comment, trusted participants can ask the CI agent to work:
+
+- `/oc explain this issue` — explain the issue;
+- `/oc fix this issue` — implement a fix in a branch and open a pull request;
+- `/opencode <request>` — same, using the `/opencode` prefix.
+
+The agent uses `opencode/deepseek-v4.1-flash`, the pinned OpenCode CLI, project
+skills restored from `skills-lock.json` into `.agents/skills/`, and the GitHub
+Issues settings in `docs/agents/`.
 
 ## Agent skills
 

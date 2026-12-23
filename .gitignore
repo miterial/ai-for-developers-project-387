@@ -22,8 +22,7 @@ contract/node_modules/
 # OpenCode CLI tooling dependencies
 .github/opencode/node_modules/
 
-# Installed agent skills and their lock file (local tooling, not part of the app)
+# Installed agent skills and local agent links (CI restores skills from skills-lock.json)
 .agents/
 .claude/
 .qwen/
-skills-lock.json
