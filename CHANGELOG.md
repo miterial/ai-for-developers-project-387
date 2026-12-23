@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.0](https://github.com/miterial/ai-for-developers-project-387/compare/v0.3.0...v0.4.0) (2026-12-23)
+
+
+### Features
+
+* **ci:** align OpenCode workflow with agent requirements ([1e1552a](https://github.com/miterial/ai-for-developers-project-387/commit/1e1552a3bd424e2a0c5d1f27cb13e38a0e722bbe))
+* import call booking app from project 386 ([746b165](https://github.com/miterial/ai-for-developers-project-387/commit/746b165df1b7e45f7e10a20a451241e5a3efdd68))
+
+
+### Bug Fixes
+
+* **ci:** allow posting OpenCode replies ([6087de2](https://github.com/miterial/ai-for-developers-project-387/commit/6087de279d1558efd7e9cd707b3dbb94dbbf213a))
+* **ci:** reduce OpenCode job timeout to 5 minutes ([b594996](https://github.com/miterial/ai-for-developers-project-387/commit/b5949969781025e8b4c73a9d2728e60742b70b10))
+
 ## [0.3.0](https://github.com/miterial/ai-for-developers-project-386/compare/v0.2.0...v0.3.0) (2026-12-20)
 
 ### Features
