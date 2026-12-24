@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.8.0](https://github.com/miterial/ai-for-developers-project-387/compare/v0.7.0...v0.8.0) (2026-12-24)
+
+
+### Features
+
+* **ci:** add scheduled issue audit workflow ([a4c9bce](https://github.com/miterial/ai-for-developers-project-387/commit/a4c9bce45568ebd45084c87a912f9b9d6ade6f1a))
+* **ci:** measure calendar page load speed ([668e5ec](https://github.com/miterial/ai-for-developers-project-387/commit/668e5ecd8dd145b282b0ecfe363ccd0a4605ba3f))
+* **ci:** run lighthouse against Render calendar page ([ac8e8f1](https://github.com/miterial/ai-for-developers-project-387/commit/ac8e8f15bdfa9815e6843257283d011ebee51d30))
+
+
+### Bug Fixes
+
+* **ci:** keep speed database out of report artifact ([d49de51](https://github.com/miterial/ai-for-developers-project-387/commit/d49de5184f6d2d61b802ff1c51efcbf77723548b))
+
 ## [0.7.0](https://github.com/miterial/ai-for-developers-project-387/compare/v0.6.0...v0.7.0) (2026-12-24)
 
 
