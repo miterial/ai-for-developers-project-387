@@ -203,6 +203,44 @@ GitHub Actions в workflow `opencode`. У задания заданы `contents:
 загружает артефакт `browser-e2e-<head-sha>` с результатом браузерной проверки
 и точным head SHA PR.
 
+### Аудит скорости страницы календаря
+
+Воркфлоу [`.github/workflows/calendar-page-speed.yml`](.github/workflows/calendar-page-speed.yml)
+запускается по расписанию и вручную через `workflow_dispatch`. Он находит URL
+приложения в README, при необходимости создаёт синтетический тип встречи
+`Calendar speed check`, запускает Lighthouse для страницы календаря и сохраняет
+HTML/JSON-отчёт и summary в артефакт запуска.
+
+После измерения workflow проверяет пороги: проблема считается найденной, если
+`Performance < 50` или `LCP > 4000 ms`. Для найденной проблемы workflow сначала
+ищет существующие открытые issues через `gh issue list` и только при отсутствии
+подходящей задачи создаёт issue с доказательствами, предложенным действием и
+ссылкой на текущий запуск. При повторной проблеме новая issue не создаётся:
+обновление публикуется комментарием только при изменении сигнатуры находки.
+Каждый запуск, включая результат «находок нет», фиксируется в одной
+переиспользуемой issue `Calendar page speed audit log`; неизменённое summary
+повторно не комментируется. Итог также записывается в `GITHUB_STEP_SUMMARY`.
+Workflow не создаёт ветки и PR; для работы с issues ему выдано право
+`issues: write`.
+
+#### Учебный запуск
+
+Для учебного сценария использовался симулированный Lighthouse-отчёт
+`lighthouse-simulated.report.json` с явной пометкой `simulated: true`: это не
+реальное измерение. В отчёте указаны `Performance = 35` и
+`LCP = 5.4 s` для страницы <https://meetme-miterial.onrender.com/booking/1>.
+
+- Ручной запуск workflow на `main`:
+  <https://github.com/miterial/ai-for-developers-project-387/actions/runs/51632073272>.
+- Открытая учебная issue:
+  <https://github.com/miterial/ai-for-developers-project-387/issues/24>.
+  В ней явно указано, что запуск учебный, а значения взяты из симулированного
+  отчёта; приложены доказательства, предложенное действие и ссылка на запуск.
+- Повторный ручной запуск:
+  <https://github.com/miterial/ai-for-developers-project-387/actions/runs/51632475495>.
+  Дубликат issue не появился: на тот момент workflow ещё не создавал issue
+  автоматически, а учебная issue #24 была создана вручную.
+
 ### Контракт API
 
 REST API описан на TypeSpec в `contract/main.tsp`. Команда `mise run generate` обновляет
