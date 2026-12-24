@@ -157,14 +157,15 @@ GitHub Actions в workflow `opencode`. У задания заданы `contents:
 
 Независимое авторевью pull request настроено в
 `.github/workflows/opencode-review.yml`: оно запускается на `pull_request`
-(`opened`, `synchronize`, `reopened`) для доверенных не-бот авторов, читает
-критерии из [`REVIEW.md`](REVIEW.md), получает метаданные и дифф PR, а затем
-публикует комментарий ревью. Ревьюер не изменяет код и не получает прав на
-запись в репозиторий: у задания есть `contents: read` и `pull-requests: write`,
-тайм-аут 5 минут, а новый запуск отменяет устаревшее ревью той же ветки через
-`concurrency` с `cancel-in-progress: true`. До вызова модели ревью пропускается
-для черновиков, для авторов с более чем 5 открытыми PR и для коммита HEAD,
-который бот уже отревьюил; причина пропуска пишется в summary задания. Шаблон PR
+(`opened`, `synchronize`, `reopened`, `ready_for_review`) для не-черновых PR
+этого репозитория от владельца репозитория, читает критерии из
+[`REVIEW.md`](REVIEW.md), проверяет изменения и CI через `gh`/`git` в режиме
+`--agent plan` с запретом правок и опасных shell-команд, а затем публикует
+комментарий ревью. У задания есть `contents: read`, `issues: read`,
+`actions: read`, `checks: read`, `statuses: read` и `pull-requests: write`,
+тайм-аут 15 минут; новый запуск отменяет устаревшее ревью того же PR через
+`concurrency` с `cancel-in-progress: true`, а сам вызов OpenCode ограничен
+`timeout` 600 секунд. Шаблон PR
 [`.github/pull_request_template.md`](.github/pull_request_template.md) содержит
 разделы с проверками, рисками и способом отката.
 
