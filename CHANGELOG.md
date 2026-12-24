@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/miterial/ai-for-developers-project-387/compare/v0.4.0...v0.5.0) (2026-12-24)
+
+
+### Features
+
+* **ci:** add OpenCode auto-triage workflow ([a5457a6](https://github.com/miterial/ai-for-developers-project-387/commit/a5457a6cbac9951d7591e7688f127dd6c59cc87d))
+
+
+### Bug Fixes
+
+* **ci:** separate GitHub tokens for agent operations ([54e5f6e](https://github.com/miterial/ai-for-developers-project-387/commit/54e5f6e544b09b1122dca20a9ea316a7c0d0e3bc))
+
 ## [0.4.0](https://github.com/miterial/ai-for-developers-project-387/compare/v0.3.0...v0.4.0) (2026-12-23)
 
 
