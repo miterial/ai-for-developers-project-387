@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.0](https://github.com/miterial/ai-for-developers-project-387/compare/v0.8.0...v1.0.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* **ci:** calendar-page-speed now creates or updates GitHub issues and records audit results automatically.
+
+### Features
+
+* **ci:** audit calendar page speed and publish issues ([441d577](https://github.com/miterial/ai-for-developers-project-387/commit/441d5779f0ace39246268b588d688d6857406d1f))
+
 ## [0.8.0](https://github.com/miterial/ai-for-developers-project-387/compare/v0.7.0...v0.8.0) (2026-12-24)
 
 
