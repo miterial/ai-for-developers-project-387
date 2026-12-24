@@ -4,3 +4,8 @@ timeout = 20
 # Local development URLs cannot be reached by CI link checks.
 # The Render MCP endpoint requires an API key and returns 401 to anonymous link checks.
 exclude = ["localhost", "https://mcp.render.com/mcp"]
+
+# Release Please generates compare links in CHANGELOG.md before the release tag
+# exists, so they legitimately return 404 on the release PR. The file is
+# generated and must not be edited by hand (same reason as the rumdl ignore).
+exclude_path = ["CHANGELOG\\.md$"]
