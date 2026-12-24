@@ -158,6 +158,24 @@ GitHub Actions в workflow `opencode`. У задания заданы `contents:
 исправлений не запускается. Таймаут отдельного вызова — 60 минут, на публикацию
 итога даётся отдельное время.
 
+#### Демонстрация исчерпания лимита
+
+Сценарий отработан на PR #21
+(<https://github.com/miterial/ai-for-developers-project-387/pull/21>). Три
+запроса `/oc` были отменены после создания запусков — отмена расходует
+попытку: [51618465381](https://github.com/miterial/ai-for-developers-project-387/actions/runs/51618465381),
+[51618536250](https://github.com/miterial/ai-for-developers-project-387/actions/runs/51618536250)
+и [51618605898](https://github.com/miterial/ai-for-developers-project-387/actions/runs/51618605898).
+Четвёртый запрос `/oc` получил отказ до вызова модели: задание `budget`
+насчитало 4 попытки из 3, задание `agent` было пропущено, а отдельное задание
+`report` опубликовало комментарий
+[#issuecomment-8038490692](https://github.com/miterial/ai-for-developers-project-387/pull/21#issuecomment-8038490692)
+с причиной `limit_exhausted`, последним SHA
+`c9ee2c89c3f73f0303f6e45e52ea18df57737e36`, ссылкой на логи
+[51618670737](https://github.com/miterial/ai-for-developers-project-387/actions/runs/51618670737)
+и статусом «нужен человек». Следующее действие выбирает человек; автоматический
+цикл исправлений не запускается.
+
 Автотриаж новых issue настроен в `.github/workflows/opencode-triage.yml`: он
 запускается на `issues: [opened]` для доверенных не-бот авторов, использует
 `opencode run` со скиллом `triage`, ограничен по времени и параллельности, и
