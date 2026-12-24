@@ -126,7 +126,7 @@ OpenCode по комментариям к GitHub Issues:
 а для git-веток и PR используется fine-grained токен `AGENT_GITHUB_TOKEN`
 (права Contents и Pull requests). Запуски и логи видны в
 GitHub Actions в workflow `opencode`. У задания заданы `contents: read`,
-`issues: write`, `pull-requests: write`, тайм-аут 20 минут и ограничение
+`issues: write`, `pull-requests: write`, тайм-аут 60 минут и ограничение
 параллельных запусков по номеру issue. Перед вызовом модели для команд, которые
 могут создать PR, проверяется лимит открытых PR автора — не более 5; при
 превышении работа пропускается с комментарием к issue, а запросы
