@@ -453,7 +453,6 @@ describe('/booking/:meetingTypeId', () => {
   it('selects a slot, marks it pressed, closes the popover and focuses the name input', async () => {
     setViewerTimeZone('UTC');
     const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView);
-    scrollIntoView.mockClear();
     stubDetailFetch();
 
     renderAt('/booking/1');
@@ -510,7 +509,6 @@ describe('/booking/:meetingTypeId', () => {
       dispatchEvent: vi.fn(),
     }));
     const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView);
-    scrollIntoView.mockClear();
     stubDetailFetch();
 
     renderAt('/booking/1');
