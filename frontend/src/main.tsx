@@ -9,6 +9,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 
 import App from './App';
+import { theme } from './theme';
 
 const container = document.getElementById('root');
 
@@ -18,7 +19,7 @@ if (container === null) {
 
 createRoot(container).render(
   <StrictMode>
-    <MantineProvider>
+    <MantineProvider theme={theme}>
       <Notifications />
       <BrowserRouter>
         <App />
