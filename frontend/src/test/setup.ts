@@ -20,6 +20,11 @@ Object.defineProperty(window, 'matchMedia', {
   })),
 });
 
+Object.defineProperty(Element.prototype, 'scrollIntoView', {
+  writable: true,
+  value: vi.fn(),
+});
+
 class ResizeObserverMock {
   observe = vi.fn();
   unobserve = vi.fn();

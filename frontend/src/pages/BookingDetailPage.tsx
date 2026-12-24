@@ -9,7 +9,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
 import {
@@ -55,7 +55,25 @@ export default function BookingDetailPage() {
   const [submitting, setSubmitting] = useState(false);
   const [closePopupToken, setClosePopupToken] = useState(0);
   const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
   const viewerTimeZone = getViewerTimeZone();
+
+  useEffect(() => {
+    if (selectedSlot === null) {
+      return;
+    }
+    const input = nameInputRef.current;
+    if (input === null) {
+      return;
+    }
+    const prefersReducedMotion =
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    input.scrollIntoView?.({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'center',
+    });
+    input.focus({ preventScroll: true });
+  }, [selectedSlot]);
 
   useEffect(() => {
     if (!numericId) {
@@ -314,6 +332,7 @@ export default function BookingDetailPage() {
             <form onSubmit={handleSubmit} noValidate style={{ width: '100%' }}>
               <Stack gap="md" w="100%">
                 <TextInput
+                  ref={nameInputRef}
                   label="Your name"
                   name="guestName"
                   value={guestName}

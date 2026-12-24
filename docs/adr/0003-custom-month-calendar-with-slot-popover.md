@@ -26,5 +26,6 @@ API's UTC instants.
 - Month placement and day grouping use the API's Berlin `days[].date` values; Slot
   labels are formatted in the browser's resolved time zone and include the viewer-local
   date when it differs from the Berlin day.
-- The calendar renders only free Slots; Slot selection and Booking are layered on top of
-  the same day popover in later slices.
+- The calendar renders only free Slots; selecting a Slot closes the day popover, reveals
+  the Guest form, scrolls the name input into view and moves keyboard focus to it,
+  respecting reduced-motion preferences.
