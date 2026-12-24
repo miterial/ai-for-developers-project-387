@@ -3,7 +3,11 @@ name: quality
 on:
   push:
     branches:
-      - '**'
+      - main
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened, ready_for_review]
   schedule:
     # Weekly run catches link rot and newly published advisories.
     - cron: '0 6 * * 1'
@@ -52,4 +56,16 @@ jobs:
             pnpm-${{ runner.os }}-
 
       - name: Run quality gates
+        env:
+          MEETME_E2E_REPORT: ${{ github.workspace }}/browser-e2e-result.json
+          MEETME_E2E_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          MEETME_E2E_PR_NUMBER: ${{ github.event.pull_request.number }}
         run: mise run check
+
+      - name: Upload browser scenario result
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: browser-e2e-${{ github.event.pull_request.head.sha || github.sha }}
+          path: browser-e2e-result.json
+          if-no-files-found: error

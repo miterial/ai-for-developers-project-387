@@ -168,7 +168,8 @@ GitHub Actions в workflow `opencode`. У задания заданы `contents:
 Независимое авторевью pull request настроено в
 `.github/workflows/opencode-review.yml`: оно запускается на `pull_request`
 (`opened`, `synchronize`, `reopened`, `ready_for_review`) для не-черновых PR
-этого репозитория от владельца репозитория, читает критерии из
+этого репозитория от владельца репозитория или `github-actions[bot]` (кроме
+веток `release-please--`), читает критерии календаря из
 [`REVIEW.md`](REVIEW.md), проверяет изменения и CI через `gh`/`git` в режиме
 `--agent plan` с запретом правок и опасных shell-команд, а затем публикует
 комментарий ревью. У задания есть `contents: read`, `issues: read`,
@@ -176,8 +177,13 @@ GitHub Actions в workflow `opencode`. У задания заданы `contents:
 тайм-аут 60 минут; новый запуск отменяет устаревшее ревью того же PR через
 `concurrency` с `cancel-in-progress: true`, а сам вызов OpenCode ограничен
 `timeout` 600 секунд. Шаблон PR
-[`.github/pull_request_template.md`](.github/pull_request_template.md) содержит
-разделы с проверками, рисками и способом отката.
+[`.github/pull_request_template.md`](.github/pull_request_template.md) требует
+ссылки на исходное обращение, спецификацию, связанные тикеты и согласование
+человеком, а также разделы с проверками, рисками и способом отката.
+
+`quality.yml` запускает `mise run check` на `push` и `pull_request` и
+загружает артефакт `browser-e2e-<head-sha>` с результатом браузерной проверки
+и точным head SHA PR.
 
 ### Контракт API
 

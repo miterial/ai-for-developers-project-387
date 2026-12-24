@@ -39,6 +39,23 @@ Use Conventional Commits, for example `feat: add booking form` or
 `fix(api): reject past dates`. When the commit belongs to an issue, put its number in
 the scope: `feat(#1): add landing page`. The `commit-msg` hook rejects other messages.
 
+## Pull requests
+
+- Open pull requests with `.github/pull_request_template.md` and fill in the
+  checks, risks and rollback sections.
+- Always link the original request ticket, even when the work came through a
+  specification. For example, a ticket derived from #7 must include
+  `Source: #7`; also link the specification and dependency tickets and use
+  `Closes #N` for delivered tickets.
+- Link the human approval comment or decision that agrees the scope. Do not
+  describe approval in prose without a link.
+- For `implement-spec`, report the result for each related ticket, keep fixes
+  in the same branch, and make follow-up commits after review comments so the
+  changes are visible in history.
+- Resolve every review finding or explain why it is not applicable; turn at
+  least one recurring finding into a test, a lint rule or an instruction
+  update. Read and follow `REVIEW.md`; update it when the agreed rules change.
+
 ## Repository rules
 
 - Never edit, delete or rename `.github/workflows/hexlet-check.yml`. Hexlet
@@ -70,7 +87,9 @@ the scope: `feat(#1): add landing page`. The `commit-msg` hook rejects other mes
 
 - `mise.toml`/`mise.lock` pin tools and define tasks
 - `hk.pkl` defines hooks
-- `.github/workflows/quality.yml` runs `mise run check` in CI on every push
+- `.github/workflows/quality.yml` runs `mise run check` in CI on pushes to
+  `main` and on pull requests, and uploads the browser scenario result with the
+  head SHA
 - `.github/workflows/opencode.yml` responds to `/oc` and `/opencode` issue comments
 - `.github/workflows/opencode-triage.yml` triages newly opened trusted issues with the `triage` skill
 

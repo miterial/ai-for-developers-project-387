@@ -1,5 +1,12 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { createWriteStream, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  createWriteStream,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createConnection, createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -170,6 +177,39 @@ async function waitForHttp(url, check, { timeoutMs, processHandle, description }
   );
 }
 
+function resolveCheckedOutSha() {
+  const result = spawnSync('git', ['rev-parse', 'HEAD'], {
+    cwd: repoDir,
+    encoding: 'utf8',
+  });
+  return result.status === 0 ? result.stdout.trim() : null;
+}
+
+function writeReport({ status, error }) {
+  const reportPath = process.env.MEETME_E2E_REPORT;
+  if (!reportPath) {
+    return;
+  }
+  const pullRequest =
+    process.env.MEETME_E2E_PR_NUMBER ?? process.env.GITHUB_EVENT_PULL_REQUEST_NUMBER;
+  const report = {
+    scenario: 'real-app browser scenario',
+    status,
+    headSha: process.env.MEETME_E2E_HEAD_SHA ?? resolveCheckedOutSha(),
+    checkedOutSha: resolveCheckedOutSha(),
+    pullRequest: pullRequest ? Number(pullRequest) : null,
+    event: process.env.GITHUB_EVENT_NAME ?? null,
+    ref: process.env.GITHUB_REF ?? null,
+    runId: process.env.GITHUB_RUN_ID ?? null,
+    runAttempt: process.env.GITHUB_RUN_ATTEMPT ?? null,
+    completedAt: new Date().toISOString(),
+    ...(error instanceof Error ? { error: error.message } : {}),
+  };
+  const resolvedPath = path.resolve(reportPath);
+  mkdirSync(path.dirname(resolvedPath), { recursive: true });
+  writeFileSync(resolvedPath, `${JSON.stringify(report, null, 2)}\n`);
+}
+
 function printLogTail(label, logFile) {
   try {
     const lines = readFileSync(logFile, 'utf8').trimEnd().split(/\r?\n/);
@@ -211,6 +251,8 @@ async function main() {
   let browser;
   let backend;
   let frontend;
+  let status = 'failed';
+  let failure;
 
   const startBackend = () =>
     spawnLoggedProcess('mvn -B -q -f backend/pom.xml spring-boot:run', {
@@ -269,19 +311,25 @@ async function main() {
     browser = await chromium.launch({ headless: true });
     await runScenario({ browser, baseURL: frontendUrl, restartBackend });
     console.log('Real-app browser scenario passed.');
+    status = 'passed';
   } catch (error) {
+    failure = error;
     await stopLoggedProcess(frontend);
     await stopLoggedProcess(backend);
     printLogTail('backend', backendLog);
     printLogTail('frontend', frontendLog);
     throw error;
   } finally {
-    if (browser !== undefined) {
-      await browser.close().catch(() => undefined);
+    try {
+      if (browser !== undefined) {
+        await browser.close().catch(() => undefined);
+      }
+      await stopLoggedProcess(frontend);
+      await stopLoggedProcess(backend);
+      await removeDirectory(tempDir);
+    } finally {
+      writeReport({ status, error: failure });
     }
-    await stopLoggedProcess(frontend);
-    await stopLoggedProcess(backend);
-    await removeDirectory(tempDir);
   }
 }
 

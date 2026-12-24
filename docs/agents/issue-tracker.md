@@ -106,6 +106,27 @@ the `gh pr` equivalents:
 GitHub shares one number space across issues and PRs, so a bare `#42` may be
 either: resolve with `gh pr view 42` and fall back to `gh issue view 42`.
 
+## Pull request conventions
+
+Every pull request opened by a person or an agent must fill
+`.github/pull_request_template.md`, including **Checks**, **Risks** and
+**Rollback**.
+
+The PR body must contain real links, not just prose:
+
+- **Source:** the original request ticket, such as `Source: #7`. If the work
+  came from a specification or child ticket, still link the original request.
+- **Spec:** the agreed specification issue, such as `Spec: #8`.
+- **Tickets:** the related child/dependency tickets and what was delivered for
+  each of them; use `Closes #N` only for tickets actually delivered by the PR
+  and `Refs #N` for parent/specification issues.
+- **Approval:** the URL of the human comment or decision that approved the
+  scope.
+
+After review comments, push follow-up commits to the same branch and reply
+with what changed. Resolve each finding or explain why it does not apply; turn
+one recurring finding into a test, a lint rule or an instruction update.
+
 ## When a skill says "publish to the issue tracker"
 
 Create a GitHub issue.

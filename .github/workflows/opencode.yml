@@ -132,7 +132,7 @@ jobs:
           AGENT_GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          prompt='You are responding to a GitHub issue comment. Read the attached issue context and triggering comment, then follow the request. For an explanation request, return only the Markdown body for the issue comment. For a fix or implementation request, create a branch, commit the changes, push the branch, and open a pull request with gh; return a concise summary and the pull request link as the issue comment body. Issue, label, git push, and pull request commands use GITHUB_TOKEN; AGENT_GITHUB_TOKEN has read-only contents access. Do not post the final issue comment yourself; the workflow will post your final answer.'
+          prompt='You are responding to a GitHub issue comment. Read the attached issue context and triggering comment, then follow the request. For an explanation request, return only the Markdown body for the issue comment. For a fix or implementation request, create a branch, commit the changes, push the branch, and open a pull request with gh using .github/pull_request_template.md; fill Checks, Risks and Rollback and link the original request ticket (for example Source: #7), the specification, dependency tickets and the human approval comment. Return a concise summary and the pull request link as the issue comment body. Issue, label, git push, and pull request commands use GITHUB_TOKEN; AGENT_GITHUB_TOKEN has read-only contents access. Do not post the final issue comment yourself; the workflow will post your final answer.'
           ./.github/opencode/node_modules/.bin/opencode run \
             --standalone \
             --model "$OPENCODE_MODEL" \
