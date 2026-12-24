@@ -450,8 +450,10 @@ describe('/booking/:meetingTypeId', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('selects a slot, marks it pressed, closes the popover and returns focus to the day', async () => {
+  it('selects a slot, marks it pressed, closes the popover and focuses the name input', async () => {
     setViewerTimeZone('UTC');
+    const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView);
+    scrollIntoView.mockClear();
     stubDetailFetch();
 
     renderAt('/booking/1');
@@ -471,9 +473,14 @@ describe('/booking/:meetingTypeId', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    expect(dayButton).toHaveFocus();
     const nameInput = screen.getByRole('textbox', { name: 'Your name' });
     expect(nameInput).toBeInTheDocument();
+    expect(nameInput).toHaveFocus();
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'smooth',
+      block: 'center',
+    });
+    expect(scrollIntoView.mock.contexts).toContain(nameInput);
     expect(screen.getByRole('button', { name: 'Confirm booking' })).toBeInTheDocument();
 
     fireEvent.click(dayButton);
@@ -488,6 +495,39 @@ describe('/booking/:meetingTypeId', () => {
         name: 'Monday, 21 December 2026, 08:30–09:00, UTC',
       }),
     ).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('scrolls instantly to the name input when reduced motion is preferred', async () => {
+    setViewerTimeZone('UTC');
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      matches: query.includes('prefers-reduced-motion'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView);
+    scrollIntoView.mockClear();
+    stubDetailFetch();
+
+    renderAt('/booking/1');
+    await screen.findByRole('heading', { name: 'Intro call' });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Monday, 21 December 2026, 2 slots' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Monday, 21 December 2026, 08:00–08:30, UTC',
+      }),
+    );
+
+    const nameInput = await screen.findByRole('textbox', { name: 'Your name' });
+    expect(nameInput).toHaveFocus();
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'center' });
   });
 
   it('clears the selected slot and submission error when changing day or slot while keeping the name', async () => {

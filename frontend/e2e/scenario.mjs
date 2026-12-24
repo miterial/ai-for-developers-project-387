@@ -221,7 +221,17 @@ async function selectSlot(page, fullDate, timeRange) {
     .getByRole('button', { name: `${fullDate}, ${timeRange}, ${TIME_ZONE}` })
     .click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Your name' })).toBeVisible();
+  const nameInput = page.getByRole('textbox', { name: 'Your name' });
+  await expect(nameInput).toBeVisible();
+  await expect(nameInput).toBeFocused();
+  await expect
+    .poll(() =>
+      nameInput.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.top >= 0 && rect.bottom <= window.innerHeight;
+      }),
+    )
+    .toBe(true);
 }
 
 async function confirmBooking(page, guestName) {

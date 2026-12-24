@@ -159,7 +159,6 @@ export default function SlotCalendar({
   const selectSlot = (slot: Slot, date: string) => {
     setOpenDay(null);
     onSelectSlot(slot, date);
-    dayButtons.current.get(date)?.focus();
   };
 
   const renderDayCell = (date: string) => {
