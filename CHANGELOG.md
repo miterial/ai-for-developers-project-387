@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.6.0](https://github.com/miterial/ai-for-developers-project-387/compare/v0.5.0...v0.6.0) (2026-12-24)
+
+
+### Features
+
+* **#12:** change primary color to red ([669f5bd](https://github.com/miterial/ai-for-developers-project-387/commit/669f5bdefb64ed221eded081c9e86d2747f573b3))
+* **#12:** make booking calendar compact and side by side ([53445fd](https://github.com/miterial/ai-for-developers-project-387/commit/53445fdc5ae9f5adc5f7d06aa4a5ebf77977b96c))
+* **ci:** add browser artifact and update review instructions ([0507f5f](https://github.com/miterial/ai-for-developers-project-387/commit/0507f5f75b1c22b2d00be30c2860a062360c9ffa))
+* **ci:** add independent pull request auto-review ([ea8b62d](https://github.com/miterial/ai-for-developers-project-387/commit/ea8b62d6995090776b73b5cf700050af822e67cf))
+* **ci:** add per-PR agent attempt budget and outcomes ([7132c01](https://github.com/miterial/ai-for-developers-project-387/commit/7132c011a27ab0248b93f387c598239e541d4c38))
+* **ci:** add pull request rate limits before model calls ([cf60a9e](https://github.com/miterial/ai-for-developers-project-387/commit/cf60a9e0a727158982e5f8ef5652ed46c367a896))
+* **ci:** harden PR auto-review workflow ([d528520](https://github.com/miterial/ai-for-developers-project-387/commit/d528520ddda42749f8ad6c4be20507268d19c0ed))
+
+
+### Bug Fixes
+
+* **ci:** exclude generated changelog from link checks ([9386157](https://github.com/miterial/ai-for-developers-project-387/commit/93861578edd7e2f9e2bf565a3bd93c08d6a16dea))
+* **ci:** raise OpenCode timeout to 20 minutes ([f9549ed](https://github.com/miterial/ai-for-developers-project-387/commit/f9549ed3148a123ab85885c271562f28344bd800))
+* **ci:** raise OpenCode timeout to 60 minutes ([76262bb](https://github.com/miterial/ai-for-developers-project-387/commit/76262bb273ab665285d914eecb948c2359d7b092))
+* **ci:** raise PR review timeout to 60 minutes ([9a62442](https://github.com/miterial/ai-for-developers-project-387/commit/9a6244217b08b7cbee3a3e12d7a823bbe11efe35))
+* **ci:** use GITHUB_TOKEN for git pushes and pull requests ([0b58f74](https://github.com/miterial/ai-for-developers-project-387/commit/0b58f742b0442bd3fa22d37cd8abed284f9dce4b))
+
 ## [0.5.0](https://github.com/miterial/ai-for-developers-project-387/compare/v0.4.0...v0.5.0) (2026-12-24)
 
 
