@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ "${1:-}" == "pr" ]]; then
-  export GH_TOKEN="${GITHUB_TOKEN:?GITHUB_TOKEN is required for pull requests}"
+  export GH_TOKEN="${AGENT_GITHUB_TOKEN:?AGENT_GITHUB_TOKEN is required for pull requests}"
 fi
 
 exec "${REAL_GH:?REAL_GH is required}" "$@"

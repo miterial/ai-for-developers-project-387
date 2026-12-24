@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-token="${GITHUB_TOKEN:-}"
+token="${AGENT_GITHUB_TOKEN:-}"
 if [[ -z "$token" ]]; then
   exit 1
 fi

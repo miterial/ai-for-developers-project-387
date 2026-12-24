@@ -77,8 +77,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 65
     permissions:
-      contents: write
-      issues: write
+      contents: read
+      # Required to post the pull request reply with GITHUB_TOKEN.
       pull-requests: write
     outputs:
       reason: ${{ steps.outcome.outputs.reason }}
@@ -122,14 +122,16 @@ jobs:
       - name: Configure Git for pull request updates
         id: gitconfig
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          AGENT_GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          test -n "$GITHUB_TOKEN"
+          test -n "$AGENT_GITHUB_TOKEN"
           git config --local credential.https://github.com.helper \
             "!bash '$PWD/.github/opencode/git-credential-helper.sh'"
           git config --global user.name 'github-actions[bot]'
           git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          real_gh="$(command -v gh)"
+          echo "REAL_GH=$real_gh" >> "$GITHUB_ENV"
 
       - name: Check out pull request branch
         id: prcheckout
@@ -189,7 +191,8 @@ jobs:
             echo infra > "$reason_file"
             exit 0
           fi
-          prompt='You are responding to a GitHub pull request comment. Read the attached pull request metadata, diff, and triggering comment, then follow the request. For an explanation request, return only the Markdown body for the pull request reply. For a fix or implementation request, modify files on the checked out pull request branch, commit the changes, push the current branch to origin, and return a concise summary for the pull request reply; do not create a new pull request. Git pushes use GITHUB_TOKEN; AGENT_GITHUB_TOKEN has read-only contents access. Do not post the reply yourself; the workflow will post your final answer.'
+          export PATH="$GITHUB_WORKSPACE/.github/opencode/bin:$PATH"
+          prompt='You are responding to a GitHub pull request comment. Read the attached pull request metadata, diff, and triggering comment, then follow the request. For an explanation request, return only the Markdown body for the pull request reply. For a fix or implementation request, modify files on the checked out pull request branch, commit the changes, push the current branch to origin, and return a concise summary for the pull request reply; do not create a new pull request. Git pushes and pull request operations use AGENT_GITHUB_TOKEN; GITHUB_TOKEN is for comments. Do not post the reply yourself; the workflow will post your final answer.'
           set +e
           timeout --kill-after=1m 60m \
             ./.github/opencode/node_modules/.bin/opencode run \

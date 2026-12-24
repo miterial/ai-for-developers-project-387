@@ -23,12 +23,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
-      # Required to push agent branches. AGENT_GITHUB_TOKEN stays read-only.
-      contents: write
-      # Required to read the issue thread and post the OpenCode response.
+      contents: read
+      # Required to read the issue thread, edit labels/issues and post comments.
       issues: write
-      # Required for issue-related pull request operations.
-      pull-requests: write
+      # Required to check the open pull request limit before model calls.
+      pull-requests: read
     steps:
       - name: Check out the repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -110,10 +109,10 @@ jobs:
       - name: Configure Git for branch and pull request operations
         if: steps.prlimit.outputs.allowed == 'true'
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          AGENT_GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          test -n "$GITHUB_TOKEN"
+          test -n "$AGENT_GITHUB_TOKEN"
           git config --local credential.https://github.com.helper \
             "!bash '$PWD/.github/opencode/git-credential-helper.sh'"
           git config --global user.name 'github-actions[bot]'
@@ -132,7 +131,7 @@ jobs:
           AGENT_GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          prompt='You are responding to a GitHub issue comment. Read the attached issue context and triggering comment, then follow the request. For an explanation request, return only the Markdown body for the issue comment. For a fix or implementation request, create a branch, commit the changes, push the branch, and open a pull request with gh using .github/pull_request_template.md; fill Checks, Risks and Rollback and link the original request ticket (for example Source: #7), the specification, dependency tickets and the human approval comment. Return a concise summary and the pull request link as the issue comment body. Issue, label, git push, and pull request commands use GITHUB_TOKEN; AGENT_GITHUB_TOKEN has read-only contents access. Do not post the final issue comment yourself; the workflow will post your final answer.'
+          prompt='You are responding to a GitHub issue comment. Read the attached issue context and triggering comment, then follow the request. For an explanation request, return only the Markdown body for the issue comment. For a fix or implementation request, create a branch, commit the changes, push the branch, and open a pull request with gh using .github/pull_request_template.md; fill Checks, Risks and Rollback and link the original request ticket (for example Source: #7), the specification, dependency tickets and the human approval comment. Return a concise summary and the pull request link as the issue comment body. Issue, label, and comment commands use GITHUB_TOKEN; git pushes and pull requests use AGENT_GITHUB_TOKEN. Do not post the final issue comment yourself; the workflow will post your final answer.'
           ./.github/opencode/node_modules/.bin/opencode run \
             --standalone \
             --model "$OPENCODE_MODEL" \
