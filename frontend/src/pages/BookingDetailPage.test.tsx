@@ -280,6 +280,36 @@ describe('/booking/:meetingTypeId', () => {
     );
   });
 
+  it('keeps out-of-window days visible but non-interactive with no popover or booking', async () => {
+    setViewerTimeZone('UTC');
+    const fetchMock = stubDetailFetch();
+
+    renderAt('/booking/1');
+    await screen.findByRole('heading', { name: 'Intro call' });
+
+    const december = screen.getByRole('region', { name: 'December 2026' });
+    const outOfWindowDayNumber = within(december).getByText('20');
+    const outOfWindowDay = outOfWindowDayNumber.closest('[aria-disabled="true"]');
+    expect(outOfWindowDay).not.toBeNull();
+    expect(outOfWindowDayNumber).toBeVisible();
+    expect(outOfWindowDayNumber.closest('button')).toBeNull();
+    expect(outOfWindowDay).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      screen.queryByRole('button', { name: /Sunday, 20 December 2026/ }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(outOfWindowDay!);
+    fireEvent.keyDown(outOfWindowDay!, { key: 'Enter', code: 'Enter' });
+    fireEvent.keyDown(outOfWindowDay!, { key: ' ', code: 'Space' });
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Your name' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirm booking' })).not.toBeInTheDocument();
+    expect(
+      fetchMock.mock.calls.some(([input]) => String(input) === '/api/bookings'),
+    ).toBe(false);
+  });
+
   it('opens a day popover with viewer-local slot labels', async () => {
     setViewerTimeZone('UTC');
     stubDetailFetch();

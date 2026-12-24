@@ -41,6 +41,44 @@ interface CalendarMonth {
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+const COMPACT_DAY_BUTTON_PROPS = {
+  p: 2,
+  h: '100%',
+  w: '100%',
+  style: { minWidth: 0 },
+};
+const DAY_NUMBER_FONT_SIZE = { base: 11, sm: 13 };
+const DAY_CAPTION_FONT_SIZE = { base: 9, sm: 11 };
+const DAY_NUMBER_LINE_HEIGHT = 1.1;
+const DAY_CAPTION_LINE_HEIGHT = 1.05;
+const OUT_OF_WINDOW_MIN_HEIGHT = 34;
+
+function DayFace({
+  day,
+  caption,
+  muted = false,
+}: {
+  day: number;
+  caption: string;
+  muted?: boolean;
+}) {
+  return (
+    <Stack gap={0} align="center" w="100%">
+      <Text fw={600} fz={DAY_NUMBER_FONT_SIZE} lh={DAY_NUMBER_LINE_HEIGHT}>
+        {day}
+      </Text>
+      <Text
+        c={muted ? 'dimmed' : undefined}
+        fz={DAY_CAPTION_FONT_SIZE}
+        ta="center"
+        lh={DAY_CAPTION_LINE_HEIGHT}
+      >
+        {caption}
+      </Text>
+    </Stack>
+  );
+}
+
 function formatSlotLabel(slot: Slot, berlinDate: string, viewerTimeZone: string): string {
   const timeRange = formatInstantTimeRange(slot.startsAt, slot.endsAt, viewerTimeZone);
   const localDateKey = formatInstantDateKey(slot.startsAt, viewerTimeZone);
@@ -140,19 +178,9 @@ export default function SlotCalendar({
           color="gray"
           disabled
           aria-label={`${fullDate} — no free slots`}
-          p={4}
-          h="100%"
-          w="100%"
-          style={{ minWidth: 0 }}
+          {...COMPACT_DAY_BUTTON_PROPS}
         >
-          <Stack gap={0} align="center">
-            <Text size="sm" fw={600}>
-              {parts.day}
-            </Text>
-            <Text size="xs" c="dimmed">
-              No slots
-            </Text>
-          </Stack>
+          <DayFace day={parts.day} caption="No slots" muted />
         </Button>
       );
     }
@@ -184,17 +212,9 @@ export default function SlotCalendar({
             variant={openDate === date ? 'filled' : 'light'}
             aria-label={`${fullDate}, ${countLabel}`}
             onClick={() => toggleDay(date)}
-            p={4}
-            h="100%"
-            w="100%"
-            style={{ minWidth: 0 }}
+            {...COMPACT_DAY_BUTTON_PROPS}
           >
-            <Stack gap={0} align="center">
-              <Text size="sm" fw={600}>
-                {parts.day}
-              </Text>
-              <Text size="xs">{countLabel}</Text>
-            </Stack>
+            <DayFace day={parts.day} caption={countLabel} />
           </Button>
         </Popover.Target>
         <Popover.Dropdown>
@@ -245,7 +265,13 @@ export default function SlotCalendar({
   };
 
   return (
-    <Stack gap="xl" w="100%">
+    <SimpleGrid
+      cols={months.length}
+      spacing={8}
+      verticalSpacing={8}
+      w="100%"
+      style={{ alignItems: 'start' }}
+    >
       {months.map((calendarMonth) => {
         const totalDays = daysInMonth(calendarMonth.year, calendarMonth.month);
         const leadingBlanks = mondayFirstWeekdayIndex(
@@ -272,12 +298,16 @@ export default function SlotCalendar({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  minHeight: 48,
+                  minHeight: OUT_OF_WINDOW_MIN_HEIGHT,
                   minWidth: 0,
                   opacity: 0.45,
                 }}
               >
-                <Text size="sm" c="dimmed">
+                <Text
+                  fz={DAY_NUMBER_FONT_SIZE}
+                  c="dimmed"
+                  lh={DAY_NUMBER_LINE_HEIGHT}
+                >
                   {day}
                 </Text>
               </div>,
@@ -289,26 +319,38 @@ export default function SlotCalendar({
           <section
             key={calendarMonth.key}
             aria-labelledby={`month-${calendarMonth.key}`}
-            style={{ width: '100%', maxWidth: '100%' }}
+            style={{ width: '100%', maxWidth: '100%', minWidth: 0 }}
           >
-            <Stack gap="xs">
-              <Title order={2} size="h3" id={`month-${calendarMonth.key}`}>
+            <Stack gap={4}>
+              <Title
+                order={2}
+                id={`month-${calendarMonth.key}`}
+                fz={{ base: 14, sm: 18 }}
+                lh={1.2}
+              >
                 {calendarMonth.label}
               </Title>
-              <SimpleGrid cols={7} spacing={4}>
+              <SimpleGrid cols={7} spacing={2}>
                 {WEEKDAYS.map((weekday) => (
-                  <Text key={weekday} size="xs" c="dimmed" ta="center" fw={600}>
+                  <Text
+                    key={weekday}
+                    c="dimmed"
+                    ta="center"
+                    fw={600}
+                    fz={{ base: 10, sm: 11 }}
+                    lh={1.2}
+                  >
                     {weekday}
                   </Text>
                 ))}
               </SimpleGrid>
-              <SimpleGrid cols={7} spacing={4} verticalSpacing={4}>
+              <SimpleGrid cols={7} spacing={2} verticalSpacing={2}>
                 {cells}
               </SimpleGrid>
             </Stack>
           </section>
         );
       })}
-    </Stack>
+    </SimpleGrid>
   );
 }

@@ -2,6 +2,38 @@ import { expect as baseExpect } from '@playwright/test';
 
 const expect = baseExpect.configure({ timeout: 15000 });
 
+const TWO_MONTH_SLOT_CALENDAR = {
+  timeZone: 'Europe/Berlin',
+  days: [
+    {
+      date: '2026-12-21',
+      slots: [
+        { startsAt: '2026-12-21T08:00:00Z', endsAt: '2026-12-21T08:30:00Z' },
+        { startsAt: '2026-12-21T08:30:00Z', endsAt: '2026-12-21T09:00:00Z' },
+      ],
+    },
+    {
+      date: '2026-12-22',
+      slots: [{ startsAt: '2026-12-22T08:00:00Z', endsAt: '2026-12-22T08:30:00Z' }],
+    },
+    { date: '2026-12-23', slots: [] },
+    {
+      date: '2026-12-24',
+      slots: [{ startsAt: '2026-12-24T08:00:00Z', endsAt: '2026-12-24T08:30:00Z' }],
+    },
+    { date: '2026-12-25', slots: [] },
+    { date: '2026-12-26', slots: [] },
+    { date: '2026-12-27', slots: [] },
+    { date: '2026-12-28', slots: [] },
+    { date: '2026-12-29', slots: [] },
+    { date: '2026-12-30', slots: [] },
+    { date: '2026-12-31', slots: [] },
+    { date: '2027-01-01', slots: [] },
+    { date: '2027-01-02', slots: [] },
+    { date: '2027-01-03', slots: [] },
+  ],
+};
+
 const TIME_ZONE = 'Europe/Berlin';
 const MONTHS = [
   'January',
@@ -53,6 +85,104 @@ async function createMeetingType(page, { name, description, durationMinutes }) {
   await page.getByRole('button', { name: 'Create meeting type' }).click();
   await expect(page.getByText('Meeting type created')).toBeVisible();
   await expect(page.getByText(name, { exact: true })).toBeVisible();
+}
+
+async function openRouteMockedTwoMonthCalendar(
+  browser,
+  baseURL,
+  meetingTypeName,
+  contextOptions,
+) {
+  const context = await browser.newContext({
+    baseURL,
+    timezoneId: TIME_ZONE,
+    ...contextOptions,
+  });
+  const page = await context.newPage();
+  await page.route('**/api/meeting-types/*/slots', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(TWO_MONTH_SLOT_CALENDAR),
+    });
+  });
+  await openBookingDetail(page, meetingTypeName);
+  await expect(page.getByRole('heading', { name: 'December 2026', level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'January 2027', level: 2 })).toBeVisible();
+  return { context, page };
+}
+
+async function expectCompactSideBySideCalendar(page, { maxDayWidth }) {
+  const december = page.getByRole('region', { name: 'December 2026' });
+  const january = page.getByRole('region', { name: 'January 2027' });
+  await expect(december).toBeVisible();
+  await expect(january).toBeVisible();
+
+  const decemberBox = await december.boundingBox();
+  const januaryBox = await january.boundingBox();
+  if (decemberBox === null || januaryBox === null) {
+    throw new Error('Expected both month grids to be visible');
+  }
+  expect(Math.abs(decemberBox.y - januaryBox.y)).toBeLessThanOrEqual(16);
+  expect(decemberBox.x + decemberBox.width).toBeLessThanOrEqual(januaryBox.x + 1);
+
+  const dayButton = page.getByRole('button', { name: /, \d+ slots?$/ }).first();
+  await expect(dayButton).toBeVisible();
+  const dayBox = await dayButton.boundingBox();
+  if (dayBox === null) {
+    throw new Error('Expected a day button to be visible');
+  }
+  expect(dayBox.width).toBeLessThanOrEqual(maxDayWidth);
+  expect(dayBox.height).toBeLessThanOrEqual(44);
+  const overflowingDayButtons = await page
+    .getByRole('region', { name: /^(December 2026|January 2027)$/ })
+    .getByRole('button')
+    .evaluateAll((buttons) =>
+      buttons
+        .filter(
+          (button) =>
+            button.scrollWidth > button.clientWidth + 1 ||
+            button.scrollHeight > button.clientHeight + 1,
+        )
+        .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+    );
+  expect(overflowingDayButtons).toEqual([]);
+
+  const fitsViewport = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  );
+  expect(fitsViewport).toBe(true);
+}
+
+async function expectCompactTwoMonthLayouts(browser, baseURL, meetingTypeName) {
+  const layouts = [
+    { contextOptions: {}, maxDayWidth: 80 },
+    {
+      contextOptions: {
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+      },
+      maxDayWidth: 36,
+    },
+  ];
+  for (const { contextOptions, maxDayWidth } of layouts) {
+    const { context, page } = await openRouteMockedTwoMonthCalendar(
+      browser,
+      baseURL,
+      meetingTypeName,
+      contextOptions,
+    );
+    try {
+      await expectCompactSideBySideCalendar(page, { maxDayWidth });
+    } finally {
+      await context.close();
+    }
+  }
 }
 
 async function openBookingDetail(page, meetingTypeName) {
@@ -141,6 +271,8 @@ export async function runScenario({ browser, baseURL, restartBackend }) {
   });
   await expect(page.getByText('Full day offsite', { exact: true })).toBeVisible();
   await expect(page.getByText('Quick sync', { exact: true })).toBeVisible();
+
+  await expectCompactTwoMonthLayouts(browser, baseURL, shortName);
 
   await openBookingDetail(page, fullDayName);
   const { dayButton: fullDayButton, fullDate: fullDayDate } = await openFirstAvailableDay(page);
