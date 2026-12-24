@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/miterial/ai-for-developers-project-387/compare/v0.6.0...v0.7.0) (2026-12-24)
+
+
+### Features
+
+* **#13:** scroll and focus guest name input after slot selection ([b8ac402](https://github.com/miterial/ai-for-developers-project-387/commit/b8ac4025cce4c8d1d86d26878b2c75a8d215b5d5))
+
 ## [0.6.0](https://github.com/miterial/ai-for-developers-project-387/compare/v0.5.0...v0.6.0) (2026-12-24)
 
 
