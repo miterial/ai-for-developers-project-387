@@ -122,8 +122,9 @@ OpenCode по комментариям к GitHub Issues:
 - `/oc <запрос>` и `/opencode <запрос>` — произвольный запрос агенту.
 
 Результат работы: ответ публикуется комментарием к issue через `GITHUB_TOKEN`;
-для изменений кода агент создаёт ветку и PR через fine-grained токен
-`AGENT_GITHUB_TOKEN` (права Contents и Pull requests). Запуски и логи видны в
+чтение issue, метки и правки issue внутри агента также идут через `GITHUB_TOKEN`,
+а для git-веток и PR используется fine-grained токен `AGENT_GITHUB_TOKEN`
+(права Contents и Pull requests). Запуски и логи видны в
 GitHub Actions в workflow `opencode`. У задания заданы `contents: read`,
 `issues: write`, `pull-requests: write`, тайм-аут 5 минут и ограничение
 параллельных запусков по номеру issue. Файловым инструментам запрещён выход за

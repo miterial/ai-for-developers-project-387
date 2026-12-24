@@ -65,23 +65,28 @@ jobs:
 
       - name: Configure Git for branch and pull request operations
         env:
-          GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+          AGENT_GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          test -n "$GH_TOKEN"
+          test -n "$AGENT_GITHUB_TOKEN"
           git config --local credential.https://github.com.helper \
             "!bash '$PWD/.github/opencode/git-credential-helper.sh'"
           git config --global user.name 'github-actions[bot]'
           git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          real_gh="$(command -v gh)"
+          echo "REAL_GH=$real_gh" >> "$GITHUB_ENV"
+          echo "$GITHUB_WORKSPACE/.github/opencode/bin" >> "$GITHUB_PATH"
 
       - name: Run OpenCode
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           OPENCODE_MODEL: opencode/deepseek-v4.1-flash
-          GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          AGENT_GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          prompt='You are responding to a GitHub issue comment. Read the attached issue context and triggering comment, then follow the request. For an explanation request, return only the Markdown body for the issue comment. For a fix or implementation request, create a branch, commit the changes, push the branch, and open a pull request with gh; return a concise summary and the pull request link as the issue comment body. Do not post the issue comment yourself; the workflow will post your final answer.'
+          prompt='You are responding to a GitHub issue comment. Read the attached issue context and triggering comment, then follow the request. For an explanation request, return only the Markdown body for the issue comment. For a fix or implementation request, create a branch, commit the changes, push the branch, and open a pull request with gh; return a concise summary and the pull request link as the issue comment body. Issue and label commands use GITHUB_TOKEN; git pushes and pull requests use AGENT_GITHUB_TOKEN. Do not post the final issue comment yourself; the workflow will post your final answer.'
           ./.github/opencode/node_modules/.bin/opencode run \
             --standalone \
             --model "$OPENCODE_MODEL" \
