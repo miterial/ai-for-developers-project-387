@@ -163,7 +163,7 @@ GitHub Actions в workflow `opencode`. У задания заданы `contents:
 `--agent plan` с запретом правок и опасных shell-команд, а затем публикует
 комментарий ревью. У задания есть `contents: read`, `issues: read`,
 `actions: read`, `checks: read`, `statuses: read` и `pull-requests: write`,
-тайм-аут 15 минут; новый запуск отменяет устаревшее ревью того же PR через
+тайм-аут 60 минут; новый запуск отменяет устаревшее ревью того же PR через
 `concurrency` с `cancel-in-progress: true`, а сам вызов OpenCode ограничен
 `timeout` 600 секунд. Шаблон PR
 [`.github/pull_request_template.md`](.github/pull_request_template.md) содержит
