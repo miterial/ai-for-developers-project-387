@@ -17,3 +17,13 @@ ignores:
       AGENT_GITHUB_TOKEN is read-only contents. Pull-request code is never
       checked out.
     expires: "2026-12-31"
+  - rule: dangerous-triggers
+    file: .github/workflows/opencode-pr.yml
+    reason: >-
+      issue_comment and pull_request_review_comment are required for /oc
+      commands on pull requests. The workflow runs only for trusted non-bot
+      commenters, checks the per-PR attempt budget from Actions run history
+      with actions: read before invoking the model, and uses GITHUB_TOKEN only
+      for the requested pull request update and reply. AGENT_GITHUB_TOKEN stays
+      read-only contents.
+    expires: "2026-12-31"
