@@ -137,6 +137,17 @@ GitHub Actions в workflow `opencode`. У задания заданы `contents:
 и другими state-ролями). Тикеты, созданные через `GITHUB_TOKEN` агентом из
 `opencode.yml`, событий GitHub Actions не запускают.
 
+Независимое авторевью pull request настроено в
+`.github/workflows/opencode-review.yml`: оно запускается на `pull_request`
+(`opened`, `synchronize`, `reopened`) для доверенных не-бот авторов, читает
+критерии из [`REVIEW.md`](REVIEW.md), получает метаданные и дифф PR, а затем
+публикует комментарий ревью. Ревьюер не изменяет код и не получает прав на
+запись в репозиторий: у задания есть `contents: read` и `pull-requests: write`,
+тайм-аут 5 минут, а новый запуск отменяет устаревшее ревью той же ветки через
+`concurrency` с `cancel-in-progress: true`. Шаблон PR
+[`.github/pull_request_template.md`](.github/pull_request_template.md) содержит
+разделы с проверками, рисками и способом отката.
+
 ### Контракт API
 
 REST API описан на TypeSpec в `contract/main.tsp`. Команда `mise run generate` обновляет
