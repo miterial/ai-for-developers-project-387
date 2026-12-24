@@ -4,10 +4,11 @@ import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 
 import App from '../App';
+import { theme } from '../theme';
 
 export function renderAt(path: string) {
   return render(
-    <MantineProvider env="test">
+    <MantineProvider env="test" theme={theme}>
       <MemoryRouter initialEntries={[path]}>
         <App />
       </MemoryRouter>
