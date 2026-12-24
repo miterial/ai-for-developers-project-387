@@ -127,8 +127,11 @@ OpenCode по комментариям к GitHub Issues:
 (права Contents и Pull requests). Запуски и логи видны в
 GitHub Actions в workflow `opencode`. У задания заданы `contents: read`,
 `issues: write`, `pull-requests: write`, тайм-аут 5 минут и ограничение
-параллельных запусков по номеру issue. Файловым инструментам запрещён выход за
-репозиторий правилом `external_directory` в `opencode.json`.
+параллельных запусков по номеру issue. Перед вызовом модели для команд, которые
+могут создать PR, проверяется лимит открытых PR автора — не более 5; при
+превышении работа пропускается с комментарием к issue, а запросы
+`/oc explain` и `/opencode explain` остаются доступны. Файловым инструментам
+запрещён выход за репозиторий правилом `external_directory` в `opencode.json`.
 
 Автотриаж новых issue настроен в `.github/workflows/opencode-triage.yml`: он
 запускается на `issues: [opened]` для доверенных не-бот авторов, использует
@@ -144,7 +147,9 @@ GitHub Actions в workflow `opencode`. У задания заданы `contents:
 публикует комментарий ревью. Ревьюер не изменяет код и не получает прав на
 запись в репозиторий: у задания есть `contents: read` и `pull-requests: write`,
 тайм-аут 5 минут, а новый запуск отменяет устаревшее ревью той же ветки через
-`concurrency` с `cancel-in-progress: true`. Шаблон PR
+`concurrency` с `cancel-in-progress: true`. До вызова модели ревью пропускается
+для черновиков, для авторов с более чем 5 открытыми PR и для коммита HEAD,
+который бот уже отревьюил; причина пропуска пишется в summary задания. Шаблон PR
 [`.github/pull_request_template.md`](.github/pull_request_template.md) содержит
 разделы с проверками, рисками и способом отката.
 
