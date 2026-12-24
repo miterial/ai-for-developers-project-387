@@ -28,4 +28,5 @@ API's UTC instants.
   date when it differs from the Berlin day.
 - The calendar renders only free Slots; selecting a Slot closes the day popover, reveals
   the Guest form, scrolls the name input into view and moves keyboard focus to it,
-  respecting reduced-motion preferences.
+  respecting reduced-motion preferences. Selecting the already selected Slot again
+  repeats the scroll and focus behavior.
