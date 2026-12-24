@@ -4,6 +4,15 @@ on:
   schedule:
     - cron: '0 16 * * *'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Audit mode: live Lighthouse measurement or explicitly marked educational simulation'
+        required: false
+        default: live
+        type: choice
+        options:
+          - live
+          - educational-simulated
 
 concurrency:
   group: calendar-page-speed
@@ -33,6 +42,8 @@ jobs:
 
       - name: Resolve README app URL and ensure calendar meeting type
         id: target
+        env:
+          AUDIT_MODE: ${{ github.event.inputs.mode || 'live' }}
         run: |
           set -euo pipefail
           app_url="$(grep -oE 'https://[A-Za-z0-9.-]+\.onrender\.com/?' README.md | head -n 1)"
@@ -40,6 +51,13 @@ jobs:
           test -n "$app_url"
           echo "app_url=$app_url" >> "$GITHUB_OUTPUT"
           echo "App URL from README: $app_url"
+
+          if [ "$AUDIT_MODE" = "educational-simulated" ]; then
+            calendar_url="$app_url/booking/1"
+            echo "calendar_url=$calendar_url" >> "$GITHUB_OUTPUT"
+            echo "Educational simulated mode: skipping live app check for $calendar_url"
+            exit 0
+          fi
 
           ready=0
           for _ in $(seq 1 18); do
@@ -71,10 +89,39 @@ jobs:
         id: lighthouse
         env:
           CALENDAR_URL: ${{ steps.target.outputs.calendar_url }}
+          AUDIT_MODE: ${{ github.event.inputs.mode || 'live' }}
         run: |
           set -euo pipefail
           report_dir="$RUNNER_TEMP/calendar-page-speed"
           mkdir -p "$report_dir"
+
+          if [ "$AUDIT_MODE" = "educational-simulated" ]; then
+            cat > "$report_dir/lighthouse.report.json" <<'JSON'
+          {
+            "simulated": true,
+            "note": "Simulated Lighthouse report for the educational issue-creation scenario; not a real measurement.",
+            "lighthouseVersion": "13.9.1-simulated",
+            "fetchTime": "2026-12-24T16:57:24.735Z",
+            "categories": {
+              "performance": { "score": 0.35 },
+              "accessibility": { "score": 0.9 },
+              "best-practices": { "score": 0.9 },
+              "seo": { "score": 0.9 }
+            },
+            "audits": {
+              "first-contentful-paint": { "displayValue": "1.2 s" },
+              "largest-contentful-paint": { "numericValue": 5400, "displayValue": "5.4 s" },
+              "total-blocking-time": { "displayValue": "740 ms" },
+              "cumulative-layout-shift": { "displayValue": "0" },
+              "speed-index": { "displayValue": "1.8 s" }
+            }
+          }
+          JSON
+            printf '%s\n' '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Simulated Lighthouse report</title></head><body><h1>Simulated Lighthouse report</h1><p>Educational simulation only; this is not a real measurement.</p></body></html>' > "$report_dir/lighthouse.report.html"
+            printf '%s\n' 'Simulated educational report generated; Lighthouse was not run.' > "$report_dir/lighthouse.log"
+            exit 0
+          fi
+
           chrome_path="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)"
           if [ -z "$chrome_path" ]; then
             echo "Chrome binary not found" >&2
@@ -112,9 +159,14 @@ jobs:
           json="$report_dir/lighthouse.report.json"
           report="$report_dir/report.md"
           if [ -s "$json" ]; then
+            simulated="$(jq -r '.simulated // false' "$json" 2>/dev/null || echo false)"
             {
               echo '# Lighthouse: страница календаря'
               echo
+              if [ "$simulated" = "true" ]; then
+                echo '> Симулированный учебный отчёт: это не реальное измерение.'
+                echo
+              fi
               echo "- URL: ${CALENDAR_URL:-не определён}"
               echo '- Lighthouse HTML: lighthouse.report.html'
               echo '- Lighthouse JSON: lighthouse.report.json'
@@ -134,7 +186,11 @@ jobs:
               echo "| Cumulative Layout Shift | $(jq -r '.audits["cumulative-layout-shift"].displayValue // "n/a"' "$json") |"
               echo "| Speed Index | $(jq -r '.audits["speed-index"].displayValue // "n/a"' "$json") |"
               echo
-              echo 'Результат: PASS'
+              if [ "$simulated" = "true" ]; then
+                echo 'Результат: SIMULATED EDUCATIONAL'
+              else
+                echo 'Результат: PASS'
+              fi
             } > "$report"
           else
             {
@@ -159,6 +215,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CALENDAR_URL: ${{ steps.target.outputs.calendar_url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          AUDIT_MODE: ${{ github.event.inputs.mode || 'live' }}
           MIN_PERFORMANCE_SCORE: '50'
           MAX_LCP_MS: '4000'
         run: |
@@ -183,8 +240,10 @@ jobs:
           lcp_bad="false"
           lighthouse_version="n/a"
           fetch_time="n/a"
+          simulated="false"
 
           if [ -s "$json" ] && jq -e '.categories.performance.score != null and .audits["largest-contentful-paint"].numericValue != null' "$json" >/dev/null 2>&1; then
+            simulated="$(jq -r '.simulated // false' "$json")"
             performance_score="$(jq -r '((.categories.performance.score // 0) * 100 | round)' "$json")"
             lcp_ms="$(jq -r '.audits["largest-contentful-paint"].numericValue // 0' "$json")"
             lcp_display="$(jq -r '.audits["largest-contentful-paint"].displayValue // "n/a"' "$json")"
@@ -192,7 +251,7 @@ jobs:
             fetch_time="$(jq -r '.fetchTime // "unknown"' "$json")"
             performance_bad="$(jq -r --argjson minimum "$MIN_PERFORMANCE_SCORE" '((.categories.performance.score // 0) * 100) < $minimum' "$json")"
             lcp_bad="$(jq -r --argjson maximum "$MAX_LCP_MS" '(.audits["largest-contentful-paint"].numericValue // 0) > $maximum' "$json")"
-            if [ "$performance_bad" = "true" ] || [ "$lcp_bad" = "true" ]; then
+            if [ "$simulated" = "true" ] || [ "$performance_bad" = "true" ] || [ "$lcp_bad" = "true" ]; then
               audit_kind="finding"
               finding_keys=""
               if [ "$performance_bad" = "true" ]; then
@@ -205,7 +264,14 @@ jobs:
                   finding_keys="lcp-poor"
                 fi
               fi
-              finding_signature="finding:$finding_keys"
+              if [ "$simulated" = "true" ]; then
+                if [ -z "$finding_keys" ]; then
+                  finding_keys="educational"
+                fi
+                finding_signature="simulated:finding:$finding_keys"
+              else
+                finding_signature="finding:$finding_keys"
+              fi
             else
               audit_kind="ok"
               finding_signature="ok"
@@ -214,12 +280,17 @@ jobs:
           fi
 
           if [ "$audit_kind" = "finding" ]; then
-            audit_summary="Finding detected: the calendar page performance is below the configured threshold."
-            if [ "$performance_bad" = "true" ] && [ "$lcp_bad" = "true" ]; then
+            if [ "$simulated" = "true" ]; then
+              audit_summary="Educational simulated finding: the calendar page performance is below the configured threshold. This is not a real measurement."
+              proposed_action="Educational run only: use this explicitly marked task for the issue-creation scenario and re-run the workflow in live mode for real Lighthouse measurements."
+            elif [ "$performance_bad" = "true" ] && [ "$lcp_bad" = "true" ]; then
+              audit_summary="Finding detected: the calendar page performance is below the configured threshold."
               proposed_action="Profile the calendar page's main-thread work, unused JavaScript/CSS, and LCP loading path; reduce render-blocking resources and script execution time, then re-run the calendar-page-speed workflow."
             elif [ "$performance_bad" = "true" ]; then
+              audit_summary="Finding detected: the calendar page performance is below the configured threshold."
               proposed_action="Profile the calendar page's main-thread work and unused JavaScript/CSS, reduce render-blocking resources and script execution time, then re-run the calendar-page-speed workflow."
             else
+              audit_summary="Finding detected: the calendar page performance is below the configured threshold."
               proposed_action="Identify the LCP element on the calendar page, optimize its loading path (render-blocking resources, caching, and server response), then re-run the calendar-page-speed workflow."
             fi
           elif [ "$audit_kind" = "ok" ]; then
@@ -234,23 +305,32 @@ jobs:
             echo "- URL: ${CALENDAR_URL:-unknown}"
             echo "- Lighthouse version: $lighthouse_version"
             echo "- Report timestamp: $fetch_time"
+            echo "- Simulated educational report: $simulated"
             echo "- Performance score: $performance_score / 100 (threshold: >= $MIN_PERFORMANCE_SCORE)"
             echo "- Largest Contentful Paint: $lcp_display ($lcp_ms ms; threshold: <= $MAX_LCP_MS ms)"
           } > "$evidence_file"
+
+          if [ "$simulated" = "true" ]; then
+            task_title='Calendar page performance problem (educational simulated run)'
+          else
+            task_title='Calendar page performance problem'
+          fi
 
           if [ "$audit_kind" = "finding" ]; then
             task_issue="$(gh issue list \
               --repo "$GITHUB_REPOSITORY" \
               --state open \
               --limit 100 \
-              --search 'calendar performance in:title' \
               --json number,title \
-              --jq 'map(select(.title != "Calendar page speed audit log")) | .[0].number // empty')"
+              | jq -r --arg title "$task_title" 'map(select(.title == $title)) | .[0].number // empty')"
             if [ -z "$task_issue" ]; then
               {
                 echo '<!-- calendar-page-speed-finding: v1 -->'
+                if [ "$simulated" = "true" ]; then
+                  echo '<!-- calendar-page-speed-educational: simulated -->'
+                fi
                 echo
-                echo '# Calendar page performance is below the threshold'
+                echo "# $task_title"
                 echo
                 echo "$audit_summary"
                 echo
@@ -270,7 +350,7 @@ jobs:
               } > "$task_body"
               task_url="$(gh issue create \
                 --repo "$GITHUB_REPOSITORY" \
-                --title 'Calendar page performance problem' \
+                --title "$task_title" \
                 --body-file "$task_body")"
               task_issue="${task_url##*/}"
               task_outcome="Created task issue #$task_issue: $task_url"
@@ -338,9 +418,8 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --state all \
             --limit 100 \
-            --search 'calendar page speed audit log in:title' \
             --json number,title \
-            --jq 'map(select(.title == "Calendar page speed audit log")) | .[0].number // empty')"
+            | jq -r --arg title 'Calendar page speed audit log' 'map(select(.title == $title)) | .[0].number // empty')"
           if [ -z "$audit_issue" ]; then
             {
               echo 'Reusable audit log for the calendar-page-speed workflow. The latest result is in this issue or its latest comment.'
@@ -385,4 +464,206 @@ jobs:
         with:
           name: calendar-page-speed-${{ github.run_id }}
           path: ${{ runner.temp }}/calendar-page-speed/
+          if-no-files-found: error
+
+  issue-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Required to search, create and comment on issue-audit findings.
+      issues: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.0'
+
+      - name: Install project skills
+        run: >-
+          npx --yes skills@1.12.2 install
+          --agent opencode --copy --frozen-lockfile --no-telemetry
+
+      - name: Install OpenCode CLI 2.6.7
+        # Installs @opencode/cli@2.6.7 from the committed lockfile.
+        run: npm ci --prefix .github/opencode
+
+      - name: Load existing issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/opencode-issue-audit"
+          gh issue list \
+            --repo "$GITHUB_REPOSITORY" \
+            --state open \
+            --limit 100 \
+            --json number,title,labels,url,createdAt,updatedAt \
+            | jq '[.[] | select(.title != "Issue triage audit finding" and .title != "Calendar page speed audit log" and (.title | startswith("Calendar page performance problem") | not))]' \
+            > "$RUNNER_TEMP/opencode-issue-audit/open-issues.json"
+
+      - name: Run OpenCode issue audit
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENCODE_MODEL: opencode/deepseek-v4.1-flash
+          OPENCODE_CONFIG_CONTENT: '{"permissions":[{"action":"edit","resource":"*","effect":"deny"},{"action":"shell","resource":"*","effect":"deny"},{"action":"question","resource":"*","effect":"deny"}]}'
+        run: |
+          set -euo pipefail
+          audit_dir="$RUNNER_TEMP/opencode-issue-audit"
+          report="$audit_dir/report.md"
+          output="$audit_dir/agent-output.md"
+          printf '# Аудит существующих issues\n\n' > "$report"
+          set +e
+          timeout --kill-after=1m 25m \
+            ./.github/opencode/node_modules/.bin/opencode run \
+              --standalone \
+              --model "$OPENCODE_MODEL" \
+              --archived \
+              --auto \
+              --file "$audit_dir/open-issues.json" \
+              'Ты — ассистент по аудиту GitHub issues. Проверь существующие открытые issues из приложенного файла open-issues.json. Найди issues, у которых нет ни одной state-метки триажа (needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix), и issues с несколькими state-метками триажа одновременно. Ничего не меняй в репозитории: не редактируй файлы, не создавай и не меняй issues, комментарии, ветки и pull request, не запускай изменяющие команды. Верни только Markdown-отчёт на русском языке: заголовок, затем список находок с номером, названием, ссылкой и причиной. Если находок нет, напиши ровно "Находок нет." и не добавляй пояснений.' \
+              > "$output"
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ] && [ -s "$output" ]; then
+            cat "$output" >> "$report"
+          elif [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+            printf 'Агент не завершился за отведённое время; отчёт не сформирован.\n' >> "$report"
+            exit 1
+          else
+            printf 'Агент не вернул отчёт; отчёт не сформирован.\n' >> "$report"
+            exit 1
+          fi
+
+      - name: Publish issue audit report and create finding issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          audit_dir="$RUNNER_TEMP/opencode-issue-audit"
+          report="$audit_dir/report.md"
+          output="$audit_dir/agent-output.md"
+          issues_file="$audit_dir/open-issues.json"
+          task_body="$audit_dir/finding-task.md"
+          task_comment="$audit_dir/finding-comment.md"
+          history_file="$audit_dir/issue-history.txt"
+          mkdir -p "$audit_dir"
+          if [ ! -s "$report" ]; then
+            printf '# Аудит существующих issues\n\nОтчёт не сформирован. Логи: %s\n' "$RUN_URL" > "$report"
+          fi
+
+          task_outcome="No task created: no findings in the OpenCode issue audit."
+          agent_output=""
+          if [ -s "$output" ]; then
+            agent_output="$(cat "$output")"
+          fi
+          trimmed="$(printf '%s' "$agent_output" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+
+          if [ -z "$trimmed" ]; then
+            task_outcome="No task created: the OpenCode audit report was unavailable."
+          elif [ "$trimmed" = "Находок нет." ]; then
+            task_outcome="No task created: no findings detected."
+          else
+            finding_numbers="$(jq -r '[.[] | select((([.labels[].name] | map(select(. == "needs-triage" or . == "needs-info" or . == "ready-for-agent" or . == "ready-for-human" or . == "wontfix")) | length) != 1)) | .number] | sort | map(tostring) | join(",")' "$issues_file" 2>/dev/null || true)"
+            if [ -n "$finding_numbers" ]; then
+              finding_signature="issues:$finding_numbers"
+            else
+              finding_signature="agent:$(printf '%s' "$trimmed" | sha256sum | cut -d' ' -f1)"
+            fi
+            task_title='Issue triage audit finding'
+            task_issue="$(gh issue list \
+              --repo "$GITHUB_REPOSITORY" \
+              --state open \
+              --limit 100 \
+              --json number,title \
+              | jq -r --arg title "$task_title" 'map(select(.title == $title)) | .[0].number // empty')"
+            if [ -z "$task_issue" ]; then
+              {
+                echo '<!-- opencode-issue-audit-finding: v1 -->'
+                echo
+                echo "# $task_title"
+                echo
+                echo 'Агент нашёл issues, требующие внимания при триаже.'
+                echo
+                echo '## Agent report'
+                echo
+                echo "$agent_output"
+                echo
+                echo '## Evidence'
+                echo
+                echo "- Issues: ${finding_numbers:-unknown}"
+                echo
+                echo '## Workflow run'
+                echo
+                echo "$RUN_URL"
+                echo
+                echo "<!-- opencode-issue-audit-finding-signature: $finding_signature -->"
+              } > "$task_body"
+              task_url="$(gh issue create \
+                --repo "$GITHUB_REPOSITORY" \
+                --title "$task_title" \
+                --body-file "$task_body")"
+              task_issue="${task_url##*/}"
+              task_outcome="Created finding issue #$task_issue: $task_url"
+            else
+              gh issue view "$task_issue" \
+                --repo "$GITHUB_REPOSITORY" \
+                --json body,comments \
+                --jq '[.body] + [.comments[].body] | .[]' > "$history_file"
+              previous_signature="$(grep -o '<!-- opencode-issue-audit-finding-signature: [^>]* -->' "$history_file" | tail -n 1 | sed 's/.*: //; s/ -->//' || true)"
+              if [ "$previous_signature" = "$finding_signature" ]; then
+                task_outcome="Existing finding issue #$task_issue already records this finding; no comment added."
+              else
+                {
+                  echo '## Issue triage audit finding update'
+                  echo
+                  echo "$agent_output"
+                  echo
+                  echo '### Evidence'
+                  echo
+                  echo "- Issues: ${finding_numbers:-unknown}"
+                  echo
+                  echo '### Workflow run'
+                  echo
+                  echo "$RUN_URL"
+                  echo
+                  echo "<!-- opencode-issue-audit-finding-signature: $finding_signature -->"
+                } > "$task_comment"
+                gh issue comment "$task_issue" \
+                  --repo "$GITHUB_REPOSITORY" \
+                  --body-file "$task_comment" >/dev/null
+                task_outcome="Updated existing finding issue #$task_issue with new audit evidence."
+              fi
+            fi
+          fi
+
+          {
+            echo
+            echo '## Результат публикации'
+            echo
+            echo "- $task_outcome"
+            echo "- Workflow run: $RUN_URL"
+          } >> "$report"
+          {
+            echo '## Аудит существующих issues'
+            echo
+            cat "$report"
+            echo
+            echo "Логи запуска: $RUN_URL"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: opencode-issue-audit-${{ github.run_id }}
+          path: ${{ runner.temp }}/opencode-issue-audit/
           if-no-files-found: error

@@ -203,43 +203,66 @@ GitHub Actions в workflow `opencode`. У задания заданы `contents:
 загружает артефакт `browser-e2e-<head-sha>` с результатом браузерной проверки
 и точным head SHA PR.
 
-### Аудит скорости страницы календаря
+### Аудит скорости страницы календаря и issues
 
 Воркфлоу [`.github/workflows/calendar-page-speed.yml`](.github/workflows/calendar-page-speed.yml)
-запускается по расписанию и вручную через `workflow_dispatch`. Он находит URL
-приложения в README, при необходимости создаёт синтетический тип встречи
-`Calendar speed check`, запускает Lighthouse для страницы календаря и сохраняет
-HTML/JSON-отчёт и summary в артефакт запуска.
+объединяет два задания и запускается по расписанию (ежедневно) и вручную через
+`workflow_dispatch`. У ручного запуска есть выбор режима `mode`: `live`
+(обычное измерение Lighthouse) или `educational-simulated` (явно помеченный
+учебный симулированный finding). Расписание включено, частота — не чаще раза в
+сутки.
 
+Задание `measure` находит URL приложения в README, при необходимости создаёт
+синтетический тип встречи `Calendar speed check`, запускает Lighthouse для
+страницы календаря и сохраняет HTML/JSON-отчёт и summary в артефакт запуска.
 После измерения workflow проверяет пороги: проблема считается найденной, если
 `Performance < 50` или `LCP > 4000 ms`. Для найденной проблемы workflow сначала
-ищет существующие открытые issues через `gh issue list` и только при отсутствии
-подходящей задачи создаёт issue с доказательствами, предложенным действием и
+ищет существующую открытую issue с тем же заголовком и только при отсутствии
+подходящей создаёт отдельную issue с доказательствами, предложенным действием и
 ссылкой на текущий запуск. При повторной проблеме новая issue не создаётся:
 обновление публикуется комментарием только при изменении сигнатуры находки.
-Каждый запуск, включая результат «находок нет», фиксируется в одной
-переиспользуемой issue `Calendar page speed audit log`; неизменённое summary
-повторно не комментируется. Итог также записывается в `GITHUB_STEP_SUMMARY`.
-Workflow не создаёт ветки и PR; для работы с issues ему выдано право
-`issues: write`.
+Каждый запуск фиксируется в одной переиспользуемой issue
+`Calendar page speed audit log`; неизменённое summary повторно не
+комментируется. В режиме `educational-simulated` workflow не обращается к
+приложению и не запускает Lighthouse, а формирует отчёт с `simulated: true`
+(Performance 35, LCP 5.4 s), явно помечает его как учебный и создаёт/обновляет
+отдельную учебную issue с тем же правилом дедупликации. Отчёты сохраняются
+только в артефактах запуска и не коммитятся.
 
-#### Учебный запуск
+Задание `issue-audit` восстанавливает прежний `opencode-issue-audit`: оно
+устанавливает OpenCode CLI и проектные скиллы, загружает открытые issues, затем
+выполняет `opencode run` с инструкцией проверить issues без state-меток триажа
+(`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`)
+или с несколькими такими метками одновременно. Агент возвращает Markdown-отчёт
+и ничего не меняет в репозитории; workflow сохраняет `report.md`,
+`open-issues.json` и `agent-output.md` в артефакт `opencode-issue-audit-<run-id>`
+и при наличии находок автоматически создаёт или обновляет отдельную issue
+`Issue triage audit finding` с той же сигнатурной дедупликацией. При чистом
+аудите отдельная issue не создаётся. Итог обоих заданий записывается в
+`GITHUB_STEP_SUMMARY`. Workflow не создаёт ветки и PR; для работы с issues ему
+выдано право `issues: write`.
 
-Для учебного сценария использовался симулированный Lighthouse-отчёт
-`lighthouse-simulated.report.json` с явной пометкой `simulated: true`: это не
-реальное измерение. В отчёте указаны `Performance = 35` и
-`LCP = 5.4 s` для страницы <https://meetme-miterial.onrender.com/booking/1>.
+#### Учебный запуск и подготовка нового прогона
 
-- Ручной запуск workflow на `main`:
-  <https://github.com/miterial/ai-for-developers-project-387/actions/runs/51632073272>.
-- Открытая учебная issue:
-  <https://github.com/miterial/ai-for-developers-project-387/issues/24>.
-  В ней явно указано, что запуск учебный, а значения взяты из симулированного
-  отчёта; приложены доказательства, предложенное действие и ссылка на запуск.
-- Повторный ручной запуск:
-  <https://github.com/miterial/ai-for-developers-project-387/actions/runs/51632475495>.
-  Дубликат issue не появился: на тот момент workflow ещё не создавал issue
-  автоматически, а учебная issue #24 была создана вручную.
+- Ранее для учебного сценария использовался локальный симулированный отчёт
+  `lighthouse-simulated.report.json` с пометкой `simulated: true`:
+  `Performance = 35`, `LCP = 5.4 s`, не реальное измерение. Файл не коммитится и
+  исключён в `.gitignore`.
+- Учебная issue <https://github.com/miterial/ai-for-developers-project-387/issues/24>
+  была создана вручную по этому симулированному отчёту.
+- Ручной запуск `calendar-page-speed` на прежней версии workflow
+  <https://github.com/miterial/ai-for-developers-project-387/actions/runs/51632073272>
+  выполнил реальный Lighthouse: Performance 79, LCP 2.6 s, PASS; отчёт сохранён
+  в артефакте `calendar-page-speed-51632073272`.
+- Старый ручной запуск `opencode-issue-audit`
+  <https://github.com/miterial/ai-for-developers-project-387/actions/runs/51625379060>
+  сохранил `report.md` с выводом агента в артефакте
+  `opencode-issue-audit-51625379060`.
+- Объединённый workflow и режим `educational-simulated` подготовлены; новый
+  ручной прогон ещё не выполнялся. Запуск: Actions → `calendar-page-speed` →
+  `Run workflow` с `mode=live` для реального замера или
+  `mode=educational-simulated` для учебного finding; повторный запуск того же
+  режима не должен создавать дубли.
 
 ### Контракт API
 
@@ -267,6 +290,12 @@ Render диск эфемерный, поэтому данные не сохра�
 файловая H2 также допускает только один процесс backend.
 
 ---
+
+### Личные выводы о работе GitHub-агента
+
+Работа с GitHub-агентом OpenCode мне понравилась. Настройка разных workflow, токенов, разделение прав доступа было сложной частью,
+но я вижу, как это можно использовать в проектах. Я не вычитывала code review (потому что я бекенд-разработчик, а правки были в основном во фронтенде),
+мне понравилась сама автоматизация разных этапов разработки через actions.
 
 <details>
 <summary>Автоматические тесты Хекслета</summary>

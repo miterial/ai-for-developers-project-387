@@ -26,3 +26,6 @@ contract/node_modules/
 .agents/
 .claude/
 .qwen/
+
+# Local Lighthouse report snapshots; CI uploads reports as workflow artifacts.
+lighthouse*.report.json
