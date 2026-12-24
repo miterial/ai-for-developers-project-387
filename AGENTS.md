@@ -72,6 +72,7 @@ the scope: `feat(#1): add landing page`. The `commit-msg` hook rejects other mes
 - `hk.pkl` defines hooks
 - `.github/workflows/quality.yml` runs `mise run check` in CI on every push
 - `.github/workflows/opencode.yml` responds to `/oc` and `/opencode` issue comments
+- `.github/workflows/opencode-triage.yml` triages newly opened trusted issues with the `triage` skill
 
 ## GitHub agent commands
 

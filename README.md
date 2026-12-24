@@ -130,6 +130,13 @@ GitHub Actions в workflow `opencode`. У задания заданы `contents:
 параллельных запусков по номеру issue. Файловым инструментам запрещён выход за
 репозиторий правилом `external_directory` в `opencode.json`.
 
+Автотриаж новых issue настроен в `.github/workflows/opencode-triage.yml`: он
+запускается на `issues: [opened]` для доверенных не-бот авторов, использует
+`opencode run` со скиллом `triage`, ограничен по времени и параллельности, и
+пропускает тикеты с уже подготовленными метками (`ready-for-agent`, `needs-info`
+и другими state-ролями). Тикеты, созданные через `GITHUB_TOKEN` агентом из
+`opencode.yml`, событий GitHub Actions не запускают.
+
 ### Контракт API
 
 REST API описан на TypeSpec в `contract/main.tsp`. Команда `mise run generate` обновляет

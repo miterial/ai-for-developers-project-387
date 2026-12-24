@@ -1,0 +1,95 @@
+name: opencode-triage
+
+on:
+  issues:
+    types: [opened]
+
+concurrency:
+  group: opencode-triage-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  triage:
+    if: >-
+      github.event.issue.user.type != 'Bot' &&
+      (github.event.issue.author_association == 'OWNER' ||
+       github.event.issue.author_association == 'MEMBER' ||
+       github.event.issue.author_association == 'COLLABORATOR') &&
+      !contains(github.event.issue.labels.*.name, 'needs-triage') &&
+      !contains(github.event.issue.labels.*.name, 'needs-info') &&
+      !contains(github.event.issue.labels.*.name, 'ready-for-agent') &&
+      !contains(github.event.issue.labels.*.name, 'ready-for-human') &&
+      !contains(github.event.issue.labels.*.name, 'wontfix') &&
+      !contains(github.event.issue.labels.*.name, 'wayfinder:map') &&
+      !contains(github.event.issue.labels.*.name, 'wayfinder:task') &&
+      !contains(github.event.issue.labels.*.name, 'wayfinder:research') &&
+      !contains(github.event.issue.labels.*.name, 'wayfinder:prototype') &&
+      !contains(github.event.issue.labels.*.name, 'wayfinder:grilling')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # Required to read issue context and post the triage response.
+      issues: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.0'
+
+      - name: Install project skills
+        run: >-
+          npx --yes skills@1.12.2 install
+          --agent opencode --copy --frozen-lockfile --no-telemetry
+
+      - name: Install OpenCode CLI 2.6.7
+        # Installs @opencode/cli@2.6.7 from the committed lockfile.
+        run: npm ci --prefix .github/opencode
+
+      - name: Load issue context
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/opencode-triage"
+          gh issue view "$ISSUE_NUMBER" \
+            --repo "$GITHUB_REPOSITORY" \
+            --json title,body,author,labels,comments,url \
+            > "$RUNNER_TEMP/opencode-triage/issue.json"
+
+      - name: Run OpenCode triage
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENCODE_MODEL: opencode/deepseek-v4.1-flash
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ./.github/opencode/node_modules/.bin/opencode run \
+            --standalone \
+            --model "$OPENCODE_MODEL" \
+            --archived \
+            --auto \
+            --file "$RUNNER_TEMP/opencode-triage/issue.json" \
+            "Run the triage skill on the attached GitHub issue. Follow the issue tracker and triage label vocabulary in docs/agents/. Return only the Markdown body of the triage comment to post, starting with the required AI-triage disclaimer. Do not post the comment yourself; the workflow will post your final answer." \
+            > "$RUNNER_TEMP/opencode-triage/answer.md"
+
+      - name: Post triage response
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          test -s "$RUNNER_TEMP/opencode-triage/answer.md"
+          gh issue comment "$ISSUE_NUMBER" \
+            --repo "$GITHUB_REPOSITORY" \
+            --body-file "$RUNNER_TEMP/opencode-triage/answer.md"
