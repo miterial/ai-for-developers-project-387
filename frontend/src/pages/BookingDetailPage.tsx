@@ -46,6 +46,7 @@ export default function BookingDetailPage() {
   const [state, setState] = useState<DetailState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
+  const [selectionSequence, setSelectionSequence] = useState(0);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [guestName, setGuestName] = useState('');
   const [nameError, setNameError] = useState<string | null>(null);
@@ -73,7 +74,7 @@ export default function BookingDetailPage() {
       block: 'center',
     });
     input.focus({ preventScroll: true });
-  }, [selectedSlot]);
+  }, [selectedSlot, selectionSequence]);
 
   useEffect(() => {
     if (!numericId) {
@@ -129,6 +130,7 @@ export default function BookingDetailPage() {
 
   const handleSelectSlot = (slot: Slot, date: string) => {
     setSelectedSlot(slot);
+    setSelectionSequence((value) => value + 1);
     setSelectedDate(date);
     clearSubmissionErrors();
   };

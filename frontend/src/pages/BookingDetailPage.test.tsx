@@ -496,6 +496,48 @@ describe('/booking/:meetingTypeId', () => {
     ).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('refocuses and scrolls to the name input when the same slot is selected again', async () => {
+    setViewerTimeZone('UTC');
+    const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView);
+    stubDetailFetch();
+
+    renderAt('/booking/1');
+    await screen.findByRole('heading', { name: 'Intro call' });
+    const dayButton = screen.getByRole('button', {
+      name: 'Monday, 21 December 2026, 2 slots',
+    });
+
+    fireEvent.click(dayButton);
+    let dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Monday, 21 December 2026, 08:00–08:30, UTC',
+      }),
+    );
+    const nameInput = await screen.findByRole('textbox', { name: 'Your name' });
+    expect(nameInput).toHaveFocus();
+    scrollIntoView.mockClear();
+
+    nameInput.blur();
+    fireEvent.click(dayButton);
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Monday, 21 December 2026, 08:00–08:30, UTC',
+      }),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(nameInput).toHaveFocus();
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'smooth',
+      block: 'center',
+    });
+    expect(scrollIntoView.mock.contexts).toContain(nameInput);
+  });
+
   it('scrolls instantly to the name input when reduced motion is preferred', async () => {
     setViewerTimeZone('UTC');
     vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
