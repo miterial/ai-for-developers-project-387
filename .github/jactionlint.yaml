@@ -12,7 +12,8 @@ ignores:
     reason: >-
       issue_comment is required for /oc commands. The workflow is limited to
       issues, trusted non-bot commenters, and the base branch; GITHUB_TOKEN
-      handles issue reads/comments with contents read, issues write and
-      pull-requests write, while AGENT_GITHUB_TOKEN is limited to contents and
-      pull requests for branch/PR work. Pull-request code is never checked out.
+      handles issue reads, comments, labels and edits with contents read,
+      issues write and pull-requests write, while AGENT_GITHUB_TOKEN is limited
+      to contents and pull requests for branch/PR work. Pull-request code is
+      never checked out.
     expires: "2026-12-31"
