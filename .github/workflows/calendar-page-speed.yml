@@ -42,10 +42,11 @@ jobs:
         run: |
           set -euo pipefail
           report_dir="$RUNNER_TEMP/calendar-page-speed"
-          mkdir -p "$report_dir"
+          data_dir="$RUNNER_TEMP/calendar-page-speed-data"
+          mkdir -p "$report_dir" "$data_dir"
           backend_log="$report_dir/backend.log"
           frontend_log="$report_dir/frontend.log"
-          datasource_url="jdbc:h2:file:${report_dir}/booking;LOCK_TIMEOUT=10000"
+          datasource_url="jdbc:h2:file:${data_dir}/booking;LOCK_TIMEOUT=10000"
 
           cleanup() {
             if [ -n "${FRONTEND_PID:-}" ]; then
