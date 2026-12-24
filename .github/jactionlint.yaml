@@ -12,10 +12,10 @@ ignores:
     reason: >-
       issue_comment is required for /oc commands. The workflow is limited to
       issues, trusted non-bot commenters, and the base branch; GITHUB_TOKEN
-      handles issue reads, comments, labels and edits with issues write and
-      reads pull requests to check the limit, while AGENT_GITHUB_TOKEN handles
-      git pushes and pull requests with Contents: Read and write and Pull
-      requests: Read and write. Pull-request code is never checked out.
+      handles issue reads, comments, labels, edits, git pushes and pull requests
+      with contents write, issues write and pull-requests write, while
+      AGENT_GITHUB_TOKEN is read-only contents. Pull-request code is never
+      checked out.
     expires: "2026-12-31"
   - rule: dangerous-triggers
     file: .github/workflows/opencode-pr.yml
@@ -23,8 +23,7 @@ ignores:
       issue_comment and pull_request_review_comment are required for /oc
       commands on pull requests. The workflow runs only for trusted non-bot
       commenters, checks the per-PR attempt budget from Actions run history
-      with actions: read before invoking the model, uses GITHUB_TOKEN for the
-      reply comment, and uses AGENT_GITHUB_TOKEN for git pushes and pull
-      request operations with Contents: Read and write and Pull requests: Read
-      and write.
+      with actions: read before invoking the model, and uses GITHUB_TOKEN only
+      for the requested pull request update and reply. AGENT_GITHUB_TOKEN stays
+      read-only contents.
     expires: "2026-12-31"

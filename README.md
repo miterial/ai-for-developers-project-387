@@ -131,18 +131,18 @@ OpenCode по комментариям к GitHub Issues:
 - `/opencode explain this issue`, `/opencode fix this issue` — то же самое;
 - `/oc <запрос>` и `/opencode <запрос>` — произвольный запрос агенту.
 
-Результат работы: комментарии и правки issue публикуются через `GITHUB_TOKEN`
-(права задания: `contents: read`, `issues: write`, `pull-requests: read`).
-Fine-grained токен `AGENT_GITHUB_TOKEN` используется для git-веток и pull request:
-ему нужны права Contents: Read and write и Pull requests: Read and write; через
-него работают git push и `gh pr create` (wrapper `.github/opencode/bin/gh`).
-Запуски и логи видны в GitHub Actions в workflow `opencode`. У задания заданы
-тайм-аут 60 минут и ограничение параллельных запусков по номеру issue. Перед
-вызовом модели для команд, которые могут создать PR, проверяется лимит открытых
-PR автора — не более 5; при превышении работа пропускается с комментарием к
-issue, а запросы `/oc explain` и `/opencode explain` остаются доступны. Файловым
-инструментам запрещён выход за репозиторий правилом `external_directory` в
-`opencode.json`.
+Результат работы: ответ публикуется комментарием к issue через `GITHUB_TOKEN`;
+чтение issue, метки, правки issue, git-ветки и PR внутри агента также идут через
+`GITHUB_TOKEN` с правами `contents: write`, `issues: write` и
+`pull-requests: write`. Fine-grained токен `AGENT_GITHUB_TOKEN` используется
+только для чтения содержимого репозитория (Contents: Read). Запуски и логи видны в
+GitHub Actions в workflow `opencode`. У задания заданы `contents: write`,
+`issues: write`, `pull-requests: write`, тайм-аут 60 минут и ограничение
+параллельных запусков по номеру issue. Перед вызовом модели для команд, которые
+могут создать PR, проверяется лимит открытых PR автора — не более 5; при
+превышении работа пропускается с комментарием к issue, а запросы
+`/oc explain` и `/opencode explain` остаются доступны. Файловым инструментам
+запрещён выход за репозиторий правилом `external_directory` в `opencode.json`.
 
 Команды `/oc` и `/opencode` в pull request обрабатывает отдельный workflow
 `.github/workflows/opencode-pr.yml`: он слушает общие комментарии PR
@@ -156,8 +156,7 @@ issue, а запросы `/oc explain` и `/opencode explain` остаются �
 публикует причину (`limit_exhausted`, `timeout`, `infra` или `agent_failed`),
 последний SHA, ссылку на логи и статус «нужен человек»; автоматический цикл
 исправлений не запускается. Таймаут отдельного вызова — 60 минут, на публикацию
-итога даётся отдельное время. Комментарии к PR публикуются через `GITHUB_TOKEN`,
-а git push и операции `gh pr` агента используют `AGENT_GITHUB_TOKEN`.
+итога даётся отдельное время.
 
 #### Демонстрация исчерпания лимита
 
