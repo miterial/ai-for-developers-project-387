@@ -1,0 +1,281 @@
+name: calendar-page-speed
+
+on:
+  schedule:
+    - cron: '0 16 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: calendar-page-speed
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Install tools from mise.toml
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.12.7
+          install_args: --locked
+
+      - name: Install dependencies and Chromium
+        run: mise run browser-install
+
+      - name: Measure calendar page load speed
+        env:
+          BACKEND_PORT: '18080'
+          FRONTEND_PORT: '15173'
+          MAX_CALENDAR_LOAD_MS: '10000'
+          MEASURE_RUNS: '3'
+        run: |
+          set -euo pipefail
+          report_dir="$RUNNER_TEMP/calendar-page-speed"
+          mkdir -p "$report_dir"
+          backend_log="$report_dir/backend.log"
+          frontend_log="$report_dir/frontend.log"
+          datasource_url="jdbc:h2:file:${report_dir}/booking;LOCK_TIMEOUT=10000"
+
+          cleanup() {
+            if [ -n "${FRONTEND_PID:-}" ]; then
+              kill -- -"$FRONTEND_PID" 2>/dev/null || true
+            fi
+            if [ -n "${BACKEND_PID:-}" ]; then
+              kill -- -"$BACKEND_PID" 2>/dev/null || true
+            fi
+            wait 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          SERVER_PORT="$BACKEND_PORT" SPRING_DATASOURCE_URL="$datasource_url" \
+            setsid mvn -B -q -f backend/pom.xml spring-boot:run > "$backend_log" 2>&1 &
+          BACKEND_PID=$!
+
+          MEETME_API_PROXY_TARGET="http://127.0.0.1:$BACKEND_PORT" \
+            setsid pnpm --dir frontend exec vite --host 127.0.0.1 --port "$FRONTEND_PORT" --strictPort \
+            > "$frontend_log" 2>&1 &
+          FRONTEND_PID=$!
+
+          wait_for_url() {
+            url="$1"
+            name="$2"
+            for _ in $(seq 1 180); do
+              if curl -fsS "$url" >/dev/null 2>&1; then
+                return 0
+              fi
+              sleep 1
+            done
+            echo "Timed out waiting for $name at $url" >&2
+            return 1
+          }
+          wait_for_url "http://127.0.0.1:$BACKEND_PORT/api/meeting-types" backend
+          wait_for_url "http://127.0.0.1:$FRONTEND_PORT/" frontend
+          wait_for_url "http://127.0.0.1:$FRONTEND_PORT/api/meeting-types" "frontend API proxy"
+
+          meeting_type="$(curl -fsS -X POST "http://127.0.0.1:$FRONTEND_PORT/api/meeting-types" \
+            -H 'Content-Type: application/json' \
+            --data '{"name":"Calendar speed check","description":"Synthetic meeting type for the scheduled page speed check","durationMinutes":30}')"
+          meeting_type_id="$(printf '%s' "$meeting_type" | jq -r '.id')"
+          test -n "$meeting_type_id"
+          export CALENDAR_URL="http://127.0.0.1:$FRONTEND_PORT/booking/$meeting_type_id"
+          export REPORT_DIR="$report_dir"
+
+          cd frontend
+          node --input-type=module <<'NODE'
+          import { writeFileSync } from 'node:fs';
+          import path from 'node:path';
+          import { chromium } from '@playwright/test';
+
+          const calendarUrl = process.env.CALENDAR_URL;
+          const reportDir = process.env.REPORT_DIR;
+          const maxLoadMs = Number(process.env.MAX_CALENDAR_LOAD_MS);
+          const runs = Number(process.env.MEASURE_RUNS);
+          const reportJsonPath = path.join(reportDir, 'report.json');
+          const reportMdPath = path.join(reportDir, 'report.md');
+          const round = (value) => Math.round(value * 10) / 10;
+          const median = (values) => {
+            const sorted = [...values].sort((a, b) => a - b);
+            const middle = Math.floor(sorted.length / 2);
+            return sorted.length % 2 === 0
+              ? (sorted[middle - 1] + sorted[middle]) / 2
+              : sorted[middle];
+          };
+
+          async function measureOnce(browser, runNumber, warmup) {
+            const context = await browser.newContext({
+              viewport: { width: 1280, height: 900 },
+              timezoneId: 'Europe/Berlin',
+            });
+            const page = await context.newPage();
+            try {
+              const startedAt = performance.now();
+              await page.goto(calendarUrl, { waitUntil: 'load' });
+              await page
+                .locator('section[aria-labelledby^="month-"]')
+                .first()
+                .waitFor({ state: 'visible', timeout: 15000 });
+              const calendarVisibleMs = performance.now() - startedAt;
+              const timing = await page.evaluate(() => {
+                const navigation = performance.getEntriesByType('navigation')[0];
+                const firstContentfulPaint = performance
+                  .getEntriesByType('paint')
+                  .find((entry) => entry.name === 'first-contentful-paint');
+                return {
+                  ttfbMs: navigation ? navigation.responseStart : null,
+                  domContentLoadedMs: navigation ? navigation.domContentLoadedEventEnd : null,
+                  loadMs: navigation ? navigation.loadEventEnd : null,
+                  firstContentfulPaintMs: firstContentfulPaint
+                    ? firstContentfulPaint.startTime
+                    : null,
+                };
+              });
+              return {
+                run: runNumber,
+                warmup,
+                ttfbMs: timing.ttfbMs === null ? null : round(timing.ttfbMs),
+                domContentLoadedMs:
+                  timing.domContentLoadedMs === null ? null : round(timing.domContentLoadedMs),
+                loadMs: timing.loadMs === null ? null : round(timing.loadMs),
+                firstContentfulPaintMs:
+                  timing.firstContentfulPaintMs === null
+                    ? null
+                    : round(timing.firstContentfulPaintMs),
+                calendarVisibleMs: round(calendarVisibleMs),
+              };
+            } finally {
+              await context.close();
+            }
+          }
+
+          let browser;
+          try {
+            browser = await chromium.launch({ headless: true });
+            await measureOnce(browser, 0, true);
+            const measurements = [];
+            for (let index = 1; index <= runs; index += 1) {
+              measurements.push(await measureOnce(browser, index, false));
+            }
+            const metricNames = [
+              'ttfbMs',
+              'domContentLoadedMs',
+              'loadMs',
+              'firstContentfulPaintMs',
+              'calendarVisibleMs',
+            ];
+            const medians = {};
+            for (const name of metricNames) {
+              const values = measurements
+                .map((measurement) => measurement[name])
+                .filter((value) => typeof value === 'number');
+              medians[name] = values.length > 0 ? round(median(values)) : null;
+            }
+            const passed =
+              medians.calendarVisibleMs !== null && medians.calendarVisibleMs <= maxLoadMs;
+            const report = {
+              check: 'calendar-page-speed',
+              url: calendarUrl,
+              timeZone: 'Europe/Berlin',
+              runs,
+              warmupRuns: 1,
+              maxCalendarVisibleMs: maxLoadMs,
+              passed,
+              medians,
+              measurements,
+              recordedAt: new Date().toISOString(),
+            };
+            writeFileSync(reportJsonPath, `${JSON.stringify(report, null, 2)}\n`);
+            const markdown = [
+              '# Скорость загрузки страницы календаря',
+              '',
+              `- URL: ${calendarUrl}`,
+              `- Измерений: ${runs} (плюс 1 прогрев, не учитывается)`,
+              `- Бюджет времени до появления календаря (медиана): ${maxLoadMs} мс`,
+              '',
+              '| Метрика | Медиана, мс |',
+              '| --- | ---: |',
+              `| TTFB | ${medians.ttfbMs} |`,
+              `| DOMContentLoaded | ${medians.domContentLoadedMs} |`,
+              `| Load | ${medians.loadMs} |`,
+              `| First Contentful Paint | ${medians.firstContentfulPaintMs} |`,
+              `| Календарь виден | ${medians.calendarVisibleMs} |`,
+              '',
+              '| Запуск | TTFB | DOMContentLoaded | Load | FCP | Календарь виден |',
+              '| ---: | ---: | ---: | ---: | ---: | ---: |',
+              ...measurements.map(
+                (measurement) =>
+                  `| ${measurement.run} | ${measurement.ttfbMs} | ${measurement.domContentLoadedMs} | ${measurement.loadMs} | ${measurement.firstContentfulPaintMs} | ${measurement.calendarVisibleMs} |`,
+              ),
+              '',
+              `Результат: ${passed ? 'PASS' : 'FAIL'}`,
+              '',
+            ].join('\n');
+            writeFileSync(reportMdPath, markdown);
+            console.log(markdown);
+            if (!passed) {
+              process.exitCode = 1;
+            }
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            writeFileSync(
+              reportJsonPath,
+              `${JSON.stringify(
+                {
+                  check: 'calendar-page-speed',
+                  url: calendarUrl,
+                  passed: false,
+                  error: message,
+                  recordedAt: new Date().toISOString(),
+                },
+                null,
+                2,
+              )}\n`,
+            );
+            writeFileSync(
+              reportMdPath,
+              `# Скорость загрузки страницы календаря\n\nРезультат: FAIL\n\nОшибка: ${message}\n`,
+            );
+            console.error(error);
+            process.exitCode = 1;
+          } finally {
+            if (browser !== undefined) {
+              await browser.close().catch(() => undefined);
+            }
+          }
+          NODE
+
+      - name: Publish speed report
+        if: always()
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          report_dir="$RUNNER_TEMP/calendar-page-speed"
+          report="$report_dir/report.md"
+          mkdir -p "$report_dir"
+          if [ ! -s "$report" ]; then
+            printf '# Скорость загрузки страницы календаря\n\nРезультат: FAIL\n\nОтчёт не сформирован. Логи: %s\n' "$RUN_URL" > "$report"
+          fi
+          {
+            echo '## Скорость загрузки страницы календаря'
+            echo
+            cat "$report"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload speed report
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: calendar-page-speed-${{ github.run_id }}
+          path: ${{ runner.temp }}/calendar-page-speed/
+          if-no-files-found: error
